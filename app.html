@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="10">
+<meta name="app-build" content="11">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -108,12 +108,12 @@ const save=()=>localStorage.cfg=JSON.stringify(cfg);
 /* テーマカラー（アクセント＋背景系をまとめて切替） */
 const THEMES={
  midori:{n:'みどり',ac:'#6cc4a1',bg:'#15181d',sf:'#1e232a',ln:'#2d343d',tx:'#e9ecef',dim:'#8d96a1',ovtx:'#e9ecef'},
- ao:{n:'あお',ac:'#54a0ff',bg:'#12161f',sf:'#1a2130',ln:'#2b3547',tx:'#e9edf5',dim:'#8d99ad',ovtx:'#e9edf5'},
- yugata:{n:'ゆうがた',ac:'#ff9f43',bg:'#1a1410',sf:'#261e17',ln:'#3a2f24',tx:'#f5ede4',dim:'#ab9c8a',ovtx:'#f5ede4'},
- sakura:{n:'さくら',ac:'#ee5a9b',bg:'#1d1319',sf:'#291c24',ln:'#3d2a35',tx:'#f7eaf1',dim:'#b094a4',ovtx:'#f7eaf1'},
- murasaki:{n:'むらさき',ac:'#a29bfe',bg:'#161320',sf:'#201b30',ln:'#332b4a',tx:'#eeeaf8',dim:'#9d94b8',ovtx:'#eeeaf8'},
+ ao:{n:'あお',ac:'#5ea8ff',bg:'#0d1524',sf:'#16233c',ln:'#27395c',tx:'#e9edf5',dim:'#8d99ad',ovtx:'#e9edf5'},
+ yugata:{n:'ゆうがた',ac:'#ff9f43',bg:'#1f130c',sf:'#2e1c10',ln:'#453322',tx:'#f5ede4',dim:'#ab9c8a',ovtx:'#f5ede4'},
+ sora:{n:'そら',ac:'#2b7de0',bg:'#e8f1fb',sf:'#ffffff',ln:'#c9dcef',tx:'#16283f',dim:'#5b718c',ovtx:'#f4f8fc'},
+ momo:{n:'もも',ac:'#e04f8d',bg:'#fbf0f3',sf:'#ffffff',ln:'#eed3dd',tx:'#33222b',dim:'#96707f',ovtx:'#fdf4f8'},
  akarui:{n:'あかるい',ac:'#0da678',bg:'#eef0f2',sf:'#ffffff',ln:'#d3d8de',tx:'#1d2530',dim:'#6a7482',ovtx:'#f4f6f8'}};
-function applyTheme(){const t=THEMES[cfg.theme]||THEMES.midori,r=document.documentElement.style;
+function applyTheme(){if(cfg.theme&&!THEMES[cfg.theme])cfg.theme='midori';const t=THEMES[cfg.theme]||THEMES.midori,r=document.documentElement.style;
  for(const k of['ac','bg','sf','ln','tx','dim','ovtx'])r.setProperty('--'+k,t[k])}
 applyTheme();
 const ver={};
@@ -228,9 +228,9 @@ async function folders(s){
    save();folders(s)};return b};
  if(s){h.innerHTML='<div class="row"><small>整頓するフォルダを選んでください</small></div>';
   row('🕒 ','最新の画像','全ストレージ・新しい順','',()=>sortOf(recentItems));
-  [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length,()=>sortOf(()=>holdItems(n))));
+  [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length+'枚',()=>sortOf(()=>holdItems(n))));
   const ord=[...(cfg.pins||[]).map(p=>items.find(f=>f.p===p)).filter(Boolean),...items.filter(f=>!pinSet.has(f.p))];
-  ord.forEach(f=>row(mk(f.p),base(f.p)+(pinSet.has(f.p)?' 📌':''),rel(f.p),f.n,()=>sortOf(dirItems(f.p))));
+  ord.forEach(f=>row(mk(f.p),base(f.p)+(pinSet.has(f.p)?' 📌':''),rel(f.p),f.n+'枚',()=>sortOf(dirItems(f.p))));
   B.replaceChildren(h);return}
  /* 閲覧モード：上部にビュー切り替え（全フォルダ／ツリー）。全フォルダ時はソート付き */
  cfg.dirSort=cfg.dirSort||{k:'name',d:1};
@@ -247,14 +247,14 @@ async function folders(s){
   sb.querySelector('#dsk').onchange=e=>{const k=e.target.value;cfg.dirSort={k,d:k=='name'?1:-1};save();folders(0)};
   sb.querySelector('#dsd').onclick=()=>{cfg.dirSort.d*=-1;save();folders(0)};
   h.append(sb)}
- [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length,
+ [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length+'枚',
   ()=>openList(cfg.hold[n-1],()=>holdItems(n))));
  if(tree){
   const roots=dirTree(vis);
   if(!DIR.init){DIR.init=1;roots.forEach(r=>{DIR.open.add(r.p);r.kids.forEach(k=>DIR.open.add(k.p))})}
   const draw=(n,dep)=>{const has=n.kids.length>0,open=DIR.open.has(n.p);
    const d=document.createElement('div');d.className='row trow';d.style.paddingLeft=(14+dep*18)+'px';
-   d.innerHTML=`<span class="tgl">${has?(open?'▼':'▶'):''}</span><div>${n.vol?'':mk(n.p)}<b>${esc(n.name)}</b><small>${n.real?esc(rel(n.p)):has?n.kids.length+'個のフォルダ':''}</small></div><i>${n.sum||n.own||''}</i>`;
+   d.innerHTML=`<span class="tgl">${has?(open?'▼':'▶'):''}</span><div>${n.vol?'':mk(n.p)}<b>${esc(n.name)}</b><small>${n.real?esc(rel(n.p)):has?n.kids.length+'個のフォルダ':''}</small></div><i>${(n.sum||n.own)?(n.sum||n.own)+'枚':''}</i>`;
    d.onclick=e=>{if(has&&(e.target.classList.contains('tgl')||!n.real)){if(open)DIR.open.delete(n.p);else DIR.open.add(n.p);folders(0)}
     else if(n.real)openList(n.name,dirItems(n.p))};
    h.append(d);
@@ -263,9 +263,9 @@ async function folders(s){
  }else{
   const tm=cfg.dirSort.k=='time',tsuf=f=>tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):'';
   (cfg.pins||[]).map(p=>items.find(f=>f.p===p)).filter(Boolean).forEach(f=>{
-   const d=row('📌 ',base(f.p),rel(f.p)+tsuf(f),f.n,()=>openList(base(f.p),dirItems(f.p)));d.append(pinBtn(f))});
+   const d=row('📌 ',base(f.p),rel(f.p)+tsuf(f),f.n+'枚',()=>openList(base(f.p),dirItems(f.p)));d.append(pinBtn(f))});
   dirSorted(vis.filter(f=>!pinSet.has(f.p))).forEach(f=>{
-   const d=row(mk(f.p),base(f.p),rel(f.p)+tsuf(f),f.n,()=>openList(base(f.p),dirItems(f.p)));d.append(pinBtn(f))});
+   const d=row(mk(f.p),base(f.p),rel(f.p)+tsuf(f),f.n+'枚',()=>openList(base(f.p),dirItems(f.p)));d.append(pinBtn(f))});
   if(tm){const need=items.filter(f=>DIR.mt[f.p]==null&&(vis.includes(f)||pinSet.has(f.p)));
    if(need.length)(async()=>{for(let i=0;i<need.length;i+=6){if(curTab!='dir')return;
      await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)))}
@@ -517,7 +517,7 @@ function search(){
   const w=document.createElement('div');
   if(fh.length){const hd=document.createElement('div');hd.className='dh';hd.textContent='フォルダ';w.append(hd);
    fh.forEach(f=>{const d=document.createElement('div');d.className='row';
-    d.innerHTML=`<div>${mk(f.p)}<b>${esc(base(f.p))}</b><small>${esc(rel(f.p))}</small></div><i>${f.n}</i>`;
+    d.innerHTML=`<div>${mk(f.p)}<b>${esc(base(f.p))}</b><small>${esc(rel(f.p))}</small></div><i>${f.n}枚</i>`;
     d.onclick=()=>{back();openList(base(f.p),dirItems(f.p))};w.append(d)});
    const hd2=document.createElement('div');hd2.className='dh';hd2.textContent='ファイル';w.append(hd2)}
   if(items.length)w.append(grid(items,i=>view(items,i,false)));
