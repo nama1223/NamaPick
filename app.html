@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="9">
+<meta name="app-build" content="10">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -42,7 +42,7 @@ input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l
 .dst .t{background:#3b2326}
 .fs{background:#000;padding:0;overflow:hidden;touch-action:none}
 .fs img{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}
-.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#000d;padding:9px 16px;border-radius:20px;z-index:99;max-width:90%}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#000d;color:var(--ovtx,#e9ecef);padding:9px 16px;border-radius:20px;z-index:99;max-width:90%}
 button{touch-action:manipulation}
 .row button{padding:8px 9px}
 .bc{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-weight:600}
@@ -53,8 +53,8 @@ button{touch-action:manipulation}
 .grid.c14{grid-template-columns:repeat(14,1fr)}
 .rw{padding-bottom:64px}
 #zb{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex;background:#000b;border-radius:22px;padding:3px;z-index:3}
-#zb button{border:0;background:none;border-radius:18px;padding:7px 18px;color:var(--dim)}
-#zb button.on{background:var(--ac);color:#08261c;font-weight:700}
+#zb button{border:0;background:none;border-radius:18px;padding:7px 18px;color:var(--ovtx,#e9ecef);opacity:.7}
+#zb button.on{background:var(--ac);color:#08261c;font-weight:700;opacity:1}
 .q{flex:1}
 .ic{border:0;background:none;padding:8px 10px;font-size:14px}
 .bb{display:flex;justify-content:space-around;background:var(--sf);border-top:1px solid var(--ln);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
@@ -78,17 +78,21 @@ button{touch-action:manipulation}
 .vsw{display:flex;background:#000b;border-radius:22px;padding:3px;flex:1}
 .zchip{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--dim);white-space:nowrap}
 .zchip input{width:auto}
-.vsw button{flex:1;border:0;background:none;border-radius:18px;padding:7px 0;color:var(--dim)}
-.vsw button.on{background:var(--ac);color:#08261c;font-weight:700}
+.vsw button{flex:1;border:0;background:none;border-radius:18px;padding:7px 0;color:var(--ovtx,#e9ecef);opacity:.65}
+.vsw button.on{background:var(--ac);color:#08261c;font-weight:700;opacity:1}
 .srt{display:flex;gap:8px;align-items:center;padding:6px 12px 2px}
 .srt select{flex:1;font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px}
 .tgl{display:inline-block;width:22px;flex:none;color:var(--dim);font-size:13px}
+.thm{display:flex;gap:8px;flex-wrap:wrap}
+.thm button{display:flex;align-items:center;gap:7px}
+.thm button.on{outline:2px solid var(--ac);outline-offset:1px;font-weight:700}
+.thm .sw{width:18px;height:18px;border-radius:50%;flex:none;border:1px solid #0006}
 .pinb{background:none;border:0;font-size:17px;padding:6px 2px 6px 6px;line-height:1;flex:none}
 .pinb.off{opacity:.28;filter:grayscale(1)}
-.darm{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:#000c;color:var(--tx);padding:18px 26px 20px;border-radius:18px;z-index:5;text-align:center;font-size:17px;line-height:1.5;white-space:nowrap;max-width:92vw}
+.darm{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:#000c;color:var(--ovtx,#e9ecef);padding:18px 26px 20px;border-radius:18px;z-index:5;text-align:center;font-size:17px;line-height:1.5;white-space:nowrap;max-width:92vw}
 .darm .db{height:4px;background:#fff2;border-radius:2px;margin-top:12px;overflow:hidden}
 .darm .db i{display:block;height:100%;background:var(--dim);border-radius:2px}
-.darm .dc{color:var(--dim);font-size:14px;margin-top:9px}
+.darm .dc{color:var(--ovtx,#e9ecef);opacity:.65;font-size:14px;margin-top:9px}
 .darm.fix{position:fixed;top:calc(64px + env(safe-area-inset-top));z-index:30;white-space:normal;min-width:min(78vw,340px)}
 .ic.arm,button.arm{background:#ffffff2e;border-radius:8px}
 .trow small{display:block}
@@ -101,6 +105,17 @@ const P=Capacitor.Plugins.Sorter,$=s=>document.querySelector(s),B=$('#body');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cfg=JSON.parse(localStorage.cfg||'null')||{slots:Array.from({length:16},()=>({n:'',p:''})),hold:['保留1','保留2','保留3'],marks:{}};
 const save=()=>localStorage.cfg=JSON.stringify(cfg);
+/* テーマカラー（アクセント＋背景系をまとめて切替） */
+const THEMES={
+ midori:{n:'みどり',ac:'#6cc4a1',bg:'#15181d',sf:'#1e232a',ln:'#2d343d',tx:'#e9ecef',dim:'#8d96a1',ovtx:'#e9ecef'},
+ ao:{n:'あお',ac:'#54a0ff',bg:'#12161f',sf:'#1a2130',ln:'#2b3547',tx:'#e9edf5',dim:'#8d99ad',ovtx:'#e9edf5'},
+ yugata:{n:'ゆうがた',ac:'#ff9f43',bg:'#1a1410',sf:'#261e17',ln:'#3a2f24',tx:'#f5ede4',dim:'#ab9c8a',ovtx:'#f5ede4'},
+ sakura:{n:'さくら',ac:'#ee5a9b',bg:'#1d1319',sf:'#291c24',ln:'#3d2a35',tx:'#f7eaf1',dim:'#b094a4',ovtx:'#f7eaf1'},
+ murasaki:{n:'むらさき',ac:'#a29bfe',bg:'#161320',sf:'#201b30',ln:'#332b4a',tx:'#eeeaf8',dim:'#9d94b8',ovtx:'#eeeaf8'},
+ akarui:{n:'あかるい',ac:'#0da678',bg:'#eef0f2',sf:'#ffffff',ln:'#d3d8de',tx:'#1d2530',dim:'#6a7482',ovtx:'#f4f6f8'}};
+function applyTheme(){const t=THEMES[cfg.theme]||THEMES.midori,r=document.documentElement.style;
+ for(const k of['ac','bg','sf','ln','tx','dim','ovtx'])r.setProperty('--'+k,t[k])}
+applyTheme();
 const ver={};
 const U=p=>location.origin+'/_capacitor_file_'+p.split('/').map(encodeURIComponent).join('/')+(ver[p]?'?v='+ver[p]:'');
 const er=(e,bt)=>toast(e&&e.message||String(e),1800,bt);
@@ -514,13 +529,20 @@ function mkFolder(){pick(p=>ask('新しいフォルダ名','',async n=>{if(!n)re
  try{await P.mkdir({p:p+'/'+n});(cfg.made=cfg.made||[]).push(p+'/'+n);save();toast('作成しました');show('dir')}catch(e){toast('作成できません')}},'作成'),'作成先を選択')}
 
 /* 設定 */
+let setTab='sort';
 function settings(){
  const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="名前"><small>${s.p?mk(s.p)+esc(rel(s.p)):'未設定'}</small></div><button data-e="${i}">変更</button>${s.p?`<button data-c="${i}">空</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button></div>`;
- B.innerHTML=`<label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div>
- <div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><div>追加の更新用URL（任意・最優先で確認）<input data-up="1" value="${esc(cfg.upd||'')}" placeholder="https://…/app.html"></div></div><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
- P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=`ゴミ箱を空にする（${r.n}件）`});
+ const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">仕分け</button><button data-st="other" class="${setTab=='other'?'on':''}">その他</button></div></div>`;
+ if(setTab=='sort'){
+  B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
+ }else{
+  const thm=Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${t.ac}"></span>${t.n}</button>`).join('');
+  B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><div>追加の更新用URL（任意・最優先で確認）<input data-up="1" value="${esc(cfg.upd||'')}" placeholder="https://…/app.html"></div></div><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
+  P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=`ゴミ箱を空にする（${r.n}件）`})}
  B.oninput=e=>{const d=e.target.dataset;if(d.n!=null)cfg.slots[d.n].n=e.target.value;if(d.h!=null)cfg.hold[d.h]=e.target.value;if(d.k!=null)cfg.keep=e.target.checked;if(d.s!=null)cfg.sim=+e.target.value;if(d.up!=null)cfg.upd=e.target.value.trim();if(d.uo!=null)cfg.updOff=!e.target.checked;save()};
  B.onclick=e=>{const d=e.target.dataset;
+  if(d.st){setTab=d.st;settings();return}
+  if(d.th){cfg.theme=d.th;save();applyTheme();settings();return}
   if(d.e!=null)editSlot(+d.e,settings);
   if(d.c!=null){cfg.slots[d.c]={n:'',p:''};save();settings()}
   if(d.add){cfg.slots.push({n:'',p:''});save();settings()}
