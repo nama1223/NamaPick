@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="8">
+<meta name="app-build" content="9">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -83,6 +83,8 @@ button{touch-action:manipulation}
 .srt{display:flex;gap:8px;align-items:center;padding:6px 12px 2px}
 .srt select{flex:1;font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px}
 .tgl{display:inline-block;width:22px;flex:none;color:var(--dim);font-size:13px}
+.pinb{background:none;border:0;font-size:17px;padding:6px 2px 6px 6px;line-height:1;flex:none}
+.pinb.off{opacity:.28;filter:grayscale(1)}
 .darm{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:#000c;color:var(--tx);padding:18px 26px 20px;border-radius:18px;z-index:5;text-align:center;font-size:17px;line-height:1.5;white-space:nowrap;max-width:92vw}
 .darm .db{height:4px;background:#fff2;border-radius:2px;margin-top:12px;overflow:hidden}
 .darm .db i{display:block;height:100%;background:var(--dim);border-radius:2px}
@@ -204,10 +206,16 @@ async function folders(s){
  if(!s&&cfg.made&&cfg.made.length){const ex=(await P.stat({ps:cfg.made})).items.map(i=>i.p);cfg.made=cfg.made.filter(p=>ex.includes(p));save();
   const have=new Set(items.map(f=>f.p));items.unshift(...cfg.made.filter(p=>!have.has(p)).map(p=>({p,n:0})))}
  const row=(ic,t,sm,n,f)=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${ic}<b>${esc(t)}</b><small>${esc(sm)}</small></div><i>${n}</i>`;d.onclick=f;h.append(d);return d};
+ const pinSet=new Set(cfg.pins||[]);
+ const pinBtn=f=>{const b=document.createElement('button');b.className='pinb'+(pinSet.has(f.p)?'':' off');b.textContent='📌';b.title=pinSet.has(f.p)?'固定を外す':'上に固定';
+  b.onclick=e=>{e.stopPropagation();cfg.pins=cfg.pins||[];
+   if(pinSet.has(f.p))cfg.pins=cfg.pins.filter(p=>p!==f.p);else cfg.pins.push(f.p);
+   save();folders(s)};return b};
  if(s){h.innerHTML='<div class="row"><small>整頓するフォルダを選んでください</small></div>';
   row('🕒 ','最新の画像','全ストレージ・新しい順','',()=>sortOf(recentItems));
   [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length,()=>sortOf(()=>holdItems(n))));
-  items.forEach(f=>row(mk(f.p),base(f.p),rel(f.p),f.n,()=>sortOf(dirItems(f.p))));
+  const ord=[...(cfg.pins||[]).map(p=>items.find(f=>f.p===p)).filter(Boolean),...items.filter(f=>!pinSet.has(f.p))];
+  ord.forEach(f=>row(mk(f.p),base(f.p)+(pinSet.has(f.p)?' 📌':''),rel(f.p),f.n,()=>sortOf(dirItems(f.p))));
   B.replaceChildren(h);return}
  /* 閲覧モード：上部にビュー切り替え（全フォルダ／ツリー）。全フォルダ時はソート付き */
  cfg.dirSort=cfg.dirSort||{k:'name',d:1};
@@ -238,9 +246,12 @@ async function folders(s){
    if(has&&open)n.kids.forEach(k=>draw(k,dep+1))};
   roots.forEach(r=>draw(r,0));
  }else{
-  const tm=cfg.dirSort.k=='time';
-  dirSorted(vis).forEach(f=>row(mk(f.p),base(f.p),rel(f.p)+(tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):''),f.n,()=>openList(base(f.p),dirItems(f.p))));
-  if(tm){const need=vis.filter(f=>DIR.mt[f.p]==null);
+  const tm=cfg.dirSort.k=='time',tsuf=f=>tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):'';
+  (cfg.pins||[]).map(p=>items.find(f=>f.p===p)).filter(Boolean).forEach(f=>{
+   const d=row('📌 ',base(f.p),rel(f.p)+tsuf(f),f.n,()=>openList(base(f.p),dirItems(f.p)));d.append(pinBtn(f))});
+  dirSorted(vis.filter(f=>!pinSet.has(f.p))).forEach(f=>{
+   const d=row(mk(f.p),base(f.p),rel(f.p)+tsuf(f),f.n,()=>openList(base(f.p),dirItems(f.p)));d.append(pinBtn(f))});
+  if(tm){const need=items.filter(f=>DIR.mt[f.p]==null&&(vis.includes(f)||pinSet.has(f.p)));
    if(need.length)(async()=>{for(let i=0;i<need.length;i+=6){if(curTab!='dir')return;
      await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)))}
     if(curTab=='dir'&&cfg.dirView!='tree'&&(cfg.dirSort||{}).k=='time')folders(0)})()}
