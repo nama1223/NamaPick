@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="4">
+<meta name="app-build" content="5">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -74,6 +74,13 @@ button{touch-action:manipulation}
 .toast.bt{top:auto;bottom:calc(72px + env(safe-area-inset-bottom))}
 .ar{position:absolute;top:50%;transform:translateY(-50%);font-size:44px;font-style:normal;color:#fff5;pointer-events:none}
 .ar.l{left:6px}.ar.r{right:6px}
+.vsw{display:flex;background:#000b;border-radius:22px;padding:3px;margin:10px 12px 4px}
+.vsw button{flex:1;border:0;background:none;border-radius:18px;padding:7px 0;color:var(--dim)}
+.vsw button.on{background:var(--ac);color:#08261c;font-weight:700}
+.srt{display:flex;gap:8px;align-items:center;padding:6px 12px 2px}
+.srt select{flex:1;font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px}
+.tgl{display:inline-block;width:22px;flex:none;color:var(--dim);font-size:13px}
+.trow small{display:block}
 </style>
 </head>
 <body>
@@ -160,16 +167,70 @@ const recentItems=async()=>(await P.recent({n:1000})).items;
 $('#hb').onclick=()=>sortOf(recentItems,'recent');
 $('#hs').onclick=()=>search();$('#hn').onclick=()=>mkFolder();
 $('#zb').onclick=e=>{const m=e.target.dataset.m;m&&setMode(m)};
+const DIR={mt:{},open:new Set(),list:null,at:0};
+async function dirList(){if(DIR.list&&Date.now()-DIR.at<30000)return DIR.list;
+ const r=await P.folders();DIR.list=r.items;DIR.at=Date.now();return r.items}
+async function dirMtime(p){if(DIR.mt[p]!=null)return DIR.mt[p];
+ const items=(await P.imgs({p})).items;let m=0;items.forEach(i=>{if(i.t>m)m=i.t});return DIR.mt[p]=m}
+const dirDate=m=>{if(!m)return'';const d=new Date(m);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+function dirSorted(items){const so=cfg.dirSort||{k:'name',d:1},a=[...items];
+ if(so.k=='count')a.sort((x,y)=>x.n-y.n||base(x.p).localeCompare(base(y.p),'ja'));
+ else if(so.k=='time')a.sort((x,y)=>(DIR.mt[x.p]||0)-(DIR.mt[y.p]||0));
+ else a.sort((x,y)=>base(x.p).localeCompare(base(y.p),'ja')||x.p.localeCompare(y.p));
+ return so.d<0?a.reverse():a}
+function dirTree(items){
+ const roots=vols.map(v=>({p:v.path,name:v.label,vol:1,kids:[],own:0,sum:0}));
+ const byP={};roots.forEach(r=>byP[r.p]=r);
+ items.forEach(f=>{const v=vol(f.p);if(!v||!byP[v.path])return;let cur=byP[v.path];
+  rel(f.p).split('/').filter(Boolean).forEach(seg=>{const p=cur.p+'/'+seg;
+   let nx=cur.kids.find(k=>k.p==p);if(!nx){nx={p,name:seg,kids:[],own:0,sum:0};cur.kids.push(nx)}cur=nx});
+  cur.own=f.n;cur.real=f});
+ const sum=n=>{n.sum=n.own;n.kids.forEach(k=>n.sum+=sum(k));return n.sum};
+ const srt=n=>{n.kids.sort((a,b)=>a.name.localeCompare(b.name,'ja'));n.kids.forEach(srt)};
+ roots.forEach(r=>{sum(r);srt(r)});return roots}
 async function folders(s){
- const r=await P.folders(),h=document.createElement('div');
+ const items=await dirList(),h=document.createElement('div');
  if(!s&&cfg.made&&cfg.made.length){const ex=(await P.stat({ps:cfg.made})).items.map(i=>i.p);cfg.made=cfg.made.filter(p=>ex.includes(p));save();
-  const have=new Set(r.items.map(f=>f.p));r.items.unshift(...cfg.made.filter(p=>!have.has(p)).map(p=>({p,n:0})))}
- h.innerHTML=s?'<div class="row"><small>整頓するフォルダを選んでください</small></div>':'';
- const row=(ic,t,sm,n,f)=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${ic}<b>${esc(t)}</b><small>${esc(sm)}</small></div><i>${n}</i>`;d.onclick=f;h.append(d)};
- if(s)row('🕒 ','最新の画像','全ストレージ・新しい順','',()=>sortOf(recentItems));
+  const have=new Set(items.map(f=>f.p));items.unshift(...cfg.made.filter(p=>!have.has(p)).map(p=>({p,n:0})))}
+ const row=(ic,t,sm,n,f)=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${ic}<b>${esc(t)}</b><small>${esc(sm)}</small></div><i>${n}</i>`;d.onclick=f;h.append(d);return d};
+ if(s){h.innerHTML='<div class="row"><small>整頓するフォルダを選んでください</small></div>';
+  row('🕒 ','最新の画像','全ストレージ・新しい順','',()=>sortOf(recentItems));
+  [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length,()=>sortOf(()=>holdItems(n))));
+  items.forEach(f=>row(mk(f.p),base(f.p),rel(f.p),f.n,()=>sortOf(dirItems(f.p))));
+  B.replaceChildren(h);return}
+ /* 閲覧モード：上部にビュー切り替え（全フォルダ／ツリー）。全フォルダ時はソート付き */
+ cfg.dirSort=cfg.dirSort||{k:'name',d:1};
+ const tree=cfg.dirView=='tree';
+ const bar=document.createElement('div');bar.className='vsw';
+ bar.innerHTML=`<button data-v="flat" class="${tree?'':'on'}">全フォルダ</button><button data-v="tree" class="${tree?'on':''}">ツリー</button>`;
+ bar.onclick=e=>{const v=e.target.dataset.v;if(!v)return;cfg.dirView=v;save();folders(0)};
+ h.append(bar);
+ if(!tree){
+  const so=cfg.dirSort,dl={name:so.d>0?'あ→ん':'ん→あ',time:so.d<0?'新しい順':'古い順',count:so.d<0?'多い順':'少ない順'};
+  const sb=document.createElement('div');sb.className='srt';
+  sb.innerHTML=`<select id="dsk"><option value="name" ${so.k=='name'?'selected':''}>名前順</option><option value="time" ${so.k=='time'?'selected':''}>更新日時順</option><option value="count" ${so.k=='count'?'selected':''}>枚数順</option></select><button id="dsd">${dl[so.k]}</button>`;
+  sb.querySelector('#dsk').onchange=e=>{const k=e.target.value;cfg.dirSort={k,d:k=='name'?1:-1};save();folders(0)};
+  sb.querySelector('#dsd').onclick=()=>{cfg.dirSort.d*=-1;save();folders(0)};
+  h.append(sb)}
  [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length,
-  ()=>s?sortOf(()=>holdItems(n)):openList(cfg.hold[n-1],()=>holdItems(n))));
- r.items.forEach(f=>row(mk(f.p),base(f.p),rel(f.p),f.n,()=>s?sortOf(dirItems(f.p)):openList(base(f.p),dirItems(f.p))));
+  ()=>openList(cfg.hold[n-1],()=>holdItems(n))));
+ if(tree){
+  if(!DIR.open.size)vols.forEach(v=>DIR.open.add(v.path));
+  const draw=(n,dep)=>{const has=n.kids.length>0,open=DIR.open.has(n.p);
+   const d=document.createElement('div');d.className='row trow';d.style.paddingLeft=(14+dep*18)+'px';
+   d.innerHTML=`<span class="tgl">${has?(open?'▼':'▶'):''}</span><div>${n.vol?'':mk(n.p)}<b>${esc(n.name)}</b><small>${n.real?esc(rel(n.p)):has?n.kids.length+'個のフォルダ':''}</small></div><i>${n.sum||n.own||''}</i>`;
+   d.onclick=e=>{if(has&&(e.target.classList.contains('tgl')||!n.real)){if(open)DIR.open.delete(n.p);else DIR.open.add(n.p);folders(0)}
+    else if(n.real)openList(n.name,dirItems(n.p))};
+   h.append(d);
+   if(has&&open)n.kids.forEach(k=>draw(k,dep+1))};
+  dirTree(items).forEach(r=>draw(r,0));
+ }else{
+  const tm=cfg.dirSort.k=='time';
+  dirSorted(items).forEach(f=>row(mk(f.p),base(f.p),rel(f.p)+(tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):''),f.n,()=>openList(base(f.p),dirItems(f.p))));
+  if(tm){const need=items.filter(f=>DIR.mt[f.p]==null);
+   if(need.length)(async()=>{for(let i=0;i<need.length;i+=6)await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)));
+    if(curTab=='dir'&&cfg.dirView!='tree'&&(cfg.dirSort||{}).k=='time')folders(0)})()}
+ }
  B.replaceChildren(h)}
 
 /* フォルダ内の一覧 */
@@ -368,8 +429,16 @@ function search(){
  const q=s=>el.querySelector(s);q('.bk').onclick=back;
  q('.q').oninput=e=>{clearTimeout(tm);tm=setTimeout(async()=>{const v=e.target.value.trim();
   if(!v)return q('.sc').replaceChildren();
-  const items=(await P.search({q:v})).items;
-  q('.sc').replaceChildren(items.length?grid(items,i=>view(items,i,false)):Object.assign(document.createElement('p'),{className:'msg',textContent:'見つかりません'}))},300)};
+  const items=(await P.search({q:v})).items,ql=v.toLowerCase();
+  const fh=(await dirList()).filter(f=>base(f.p).toLowerCase().includes(ql)||rel(f.p).toLowerCase().includes(ql));
+  const w=document.createElement('div');
+  if(fh.length){const hd=document.createElement('div');hd.className='dh';hd.textContent='フォルダ';w.append(hd);
+   fh.forEach(f=>{const d=document.createElement('div');d.className='row';
+    d.innerHTML=`<div>${mk(f.p)}<b>${esc(base(f.p))}</b><small>${esc(rel(f.p))}</small></div><i>${f.n}</i>`;
+    d.onclick=()=>{back();openList(base(f.p),dirItems(f.p))};w.append(d)});
+   const hd2=document.createElement('div');hd2.className='dh';hd2.textContent='ファイル';w.append(hd2)}
+  if(items.length)w.append(grid(items,i=>view(items,i,false)));
+  q('.sc').replaceChildren(w.children.length?w:Object.assign(document.createElement('p'),{className:'msg',textContent:'見つかりません'}))},300)};
  q('.q').focus()}
 
 /* フォルダの新規作成（作成先を選んでから名前を入力） */
