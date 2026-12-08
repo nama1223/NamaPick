@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="5">
+<meta name="app-build" content="6">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -74,7 +74,10 @@ button{touch-action:manipulation}
 .toast.bt{top:auto;bottom:calc(72px + env(safe-area-inset-bottom))}
 .ar{position:absolute;top:50%;transform:translateY(-50%);font-size:44px;font-style:normal;color:#fff5;pointer-events:none}
 .ar.l{left:6px}.ar.r{right:6px}
-.vsw{display:flex;background:#000b;border-radius:22px;padding:3px;margin:10px 12px 4px}
+.vwrap{display:flex;gap:8px;align-items:center;margin:10px 12px 4px}
+.vsw{display:flex;background:#000b;border-radius:22px;padding:3px;flex:1}
+.zchip{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--dim);white-space:nowrap}
+.zchip input{width:auto}
 .vsw button{flex:1;border:0;background:none;border-radius:18px;padding:7px 0;color:var(--dim)}
 .vsw button.on{background:var(--ac);color:#08261c;font-weight:700}
 .srt{display:flex;gap:8px;align-items:center;padding:6px 12px 2px}
@@ -108,7 +111,7 @@ const toast=(m,ms=1800,bt)=>{const d=document.createElement('div');d.className='
 const L=[];
 const back=()=>{const f=L.pop();f&&f()};
 function layer(el,onClose){el.className+=' lay';document.body.append(el);L.push(()=>{el.remove();onClose&&onClose()})}
-window.onBack=()=>{if(L.length)back();else if(SEL.on)setSel(false);else if(confirm('アプリを終了しますか？'))P.exit()};
+window.onBack=()=>{if(L.length)back();else if(SEL.on)setSel(false);else confirmDlg('アプリを終了しますか？','終了する').then(v=>{if(v)P.exit()})};
 
 /* タブ */
 const T={recent:['最新',recent],dir:['フォルダ',()=>folders(0)],sort:['整頓',()=>folders(1)],set:['設定',settings]};
@@ -200,13 +203,14 @@ async function folders(s){
   B.replaceChildren(h);return}
  /* 閲覧モード：上部にビュー切り替え（全フォルダ／ツリー）。全フォルダ時はソート付き */
  cfg.dirSort=cfg.dirSort||{k:'name',d:1};
- const tree=cfg.dirView=='tree';
- const bar=document.createElement('div');bar.className='vsw';
- bar.innerHTML=`<button data-v="flat" class="${tree?'':'on'}">全フォルダ</button><button data-v="tree" class="${tree?'on':''}">ツリー</button>`;
- bar.onclick=e=>{const v=e.target.dataset.v;if(!v)return;cfg.dirView=v;save();folders(0)};
+ const tree=cfg.dirView=='tree',vis=cfg.hideZero?items.filter(f=>f.n>0):items;
+ const bar=document.createElement('div');bar.className='vwrap';
+ bar.innerHTML=`<div class="vsw"><button data-v="flat" class="${tree?'':'on'}">全フォルダ</button><button data-v="tree" class="${tree?'on':''}">ツリー</button></div><label class="zchip"><input type="checkbox" id="hz" ${cfg.hideZero?'checked':''}>0枚を隠す</label>`;
+ bar.querySelector('.vsw').onclick=e=>{const v=e.target.dataset.v;if(!v)return;cfg.dirView=v;save();folders(0)};
+ bar.querySelector('#hz').onchange=e=>{cfg.hideZero=e.target.checked;save();folders(0)};
  h.append(bar);
  if(!tree){
-  const so=cfg.dirSort,dl={name:so.d>0?'あ→ん':'ん→あ',time:so.d<0?'新しい順':'古い順',count:so.d<0?'多い順':'少ない順'};
+  const so=cfg.dirSort,dl={name:so.d>0?'五十音順':'五十音の逆順',time:so.d<0?'新しい順':'古い順',count:so.d<0?'多い順':'少ない順'};
   const sb=document.createElement('div');sb.className='srt';
   sb.innerHTML=`<select id="dsk"><option value="name" ${so.k=='name'?'selected':''}>名前順</option><option value="time" ${so.k=='time'?'selected':''}>更新日時順</option><option value="count" ${so.k=='count'?'selected':''}>枚数順</option></select><button id="dsd">${dl[so.k]}</button>`;
   sb.querySelector('#dsk').onchange=e=>{const k=e.target.value;cfg.dirSort={k,d:k=='name'?1:-1};save();folders(0)};
@@ -215,7 +219,8 @@ async function folders(s){
  [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length,
   ()=>openList(cfg.hold[n-1],()=>holdItems(n))));
  if(tree){
-  if(!DIR.open.size)vols.forEach(v=>DIR.open.add(v.path));
+  const roots=dirTree(vis);
+  if(!DIR.init){DIR.init=1;roots.forEach(r=>{DIR.open.add(r.p);r.kids.forEach(k=>DIR.open.add(k.p))})}
   const draw=(n,dep)=>{const has=n.kids.length>0,open=DIR.open.has(n.p);
    const d=document.createElement('div');d.className='row trow';d.style.paddingLeft=(14+dep*18)+'px';
    d.innerHTML=`<span class="tgl">${has?(open?'▼':'▶'):''}</span><div>${n.vol?'':mk(n.p)}<b>${esc(n.name)}</b><small>${n.real?esc(rel(n.p)):has?n.kids.length+'個のフォルダ':''}</small></div><i>${n.sum||n.own||''}</i>`;
@@ -223,11 +228,11 @@ async function folders(s){
     else if(n.real)openList(n.name,dirItems(n.p))};
    h.append(d);
    if(has&&open)n.kids.forEach(k=>draw(k,dep+1))};
-  dirTree(items).forEach(r=>draw(r,0));
+  roots.forEach(r=>draw(r,0));
  }else{
   const tm=cfg.dirSort.k=='time';
-  dirSorted(items).forEach(f=>row(mk(f.p),base(f.p),rel(f.p)+(tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):''),f.n,()=>openList(base(f.p),dirItems(f.p))));
-  if(tm){const need=items.filter(f=>DIR.mt[f.p]==null);
+  dirSorted(vis).forEach(f=>row(mk(f.p),base(f.p),rel(f.p)+(tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):''),f.n,()=>openList(base(f.p),dirItems(f.p))));
+  if(tm){const need=vis.filter(f=>DIR.mt[f.p]==null);
    if(need.length)(async()=>{for(let i=0;i<need.length;i+=6)await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)));
     if(curTab=='dir'&&cfg.dirView!='tree'&&(cfg.dirSort||{}).k=='time')folders(0)})()}
  }
@@ -237,7 +242,16 @@ async function folders(s){
 function openList(t,load){
  const el=document.createElement('div');let items=[];
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span>${esc(t)}</span><button class="pri sr">整頓</button></div><div class="sc"></div>`;
- const draw=async()=>{items=await load();el.querySelector('.sc').replaceChildren(grid(items,i=>view(items,i,false,draw)))};
+ el.querySelector('.hd').insertAdjacentHTML('afterend','<div class="srt"><select class="lk"><option value="time">日時順</option><option value="name">名前順</option></select><button class="ld"></button></div>');
+ const lk=el.querySelector('.lk'),ld=el.querySelector('.ld'),ls=()=>cfg.listSort||{k:'time',d:-1};
+ const paint=()=>{lk.value=ls().k;ld.textContent=ls().k=='name'?(ls().d>0?'五十音順':'五十音の逆順'):(ls().d<0?'新しい順':'古い順')};
+ lk.onchange=()=>{cfg.listSort={k:lk.value,d:lk.value=='name'?1:-1};save();paint();draw()};
+ ld.onclick=()=>{cfg.listSort={...ls(),d:-ls().d};save();paint();draw()};
+ const draw=async()=>{items=await load();const so=ls();
+  items.sort((a,b)=>so.k=='name'?base(a.p).localeCompare(base(b.p),'ja')||a.p.localeCompare(b.p):(a.t||0)-(b.t||0));
+  if(so.d<0)items.reverse();
+  el.querySelector('.sc').replaceChildren(grid(items,i=>view(items,i,false,draw)))};
+ paint();
  layer(el);el.querySelector('.bk').onclick=back;el.querySelector('.sr').onclick=()=>view(items,0,true,draw);draw()}
 
 /* ビューア兼 整頓画面（sorting=true で仕分けボタン表示） */
@@ -282,7 +296,7 @@ function view(list,idx,sorting,onClose){
   const act={
    share:()=>cu()&&P.share({p:cu().p}).catch(er),
    print:()=>cu()&&P.print({p:cu().p}).catch(er),
-   del:async()=>{const it=cu();if(!it||!confirm('ゴミ箱へ移動しますか？'))return;
+   del:async()=>{const it=cu();if(!it||!await confirmDlg('ゴミ箱へ移動しますか？','移動する'))return;
     try{await P.move({src:it.p,dir:(vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',nomedia:true});
      list.splice(cur,1);if(cur>=list.length)cur=list.length-1;render()}catch(e){er(e)}},
    info:()=>{const it=cu();if(!it)return;const im=trk.querySelector('[data-k="0"] img'),
@@ -369,7 +383,7 @@ function pick(done,ttl='保存先フォルダを選択'){
   el.querySelector('.bk').onclick=up;
   const bc=el.querySelector('.bc');bc.querySelectorAll('a').forEach(a=>a.onclick=()=>{path=a.dataset.p;draw()});bc.scrollLeft=bc.scrollWidth;
   if(path){el.querySelector('.ok').onclick=()=>{cfg.last=path.slice(0,path.lastIndexOf('/'));save();done(path);back()};
-   el.querySelector('.nf').onclick=async()=>{const n=prompt('新しいフォルダ名');if(n){await P.mkdir({p:path+'/'+n});path+='/'+n;draw()}}}
+   el.querySelector('.nf').onclick=()=>ask('新しいフォルダ名','',async n=>{if(!n)return;await P.mkdir({p:path+'/'+n});path+='/'+n;draw()},'作成')}
   const items=path?(await P.dirs({p:path})).items.map(n=>[n,path+'/'+n]):vols.map(v=>[v.label,v.path]);
   el.querySelector('.ls').replaceChildren(...items.map(([n,p])=>{const d=document.createElement('div');d.className='row';
    d.innerHTML=`<div>${mk(p)}<b>${esc(n)}</b></div>`;d.onclick=()=>{path=p;draw()};return d}))}
@@ -400,15 +414,24 @@ async function similar(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return 
  const add=[];for(let i=0;i<cand.length;i+=8)await Promise.all(cand.slice(i,i+8).map(async x=>{const h=await dh(x.p);
   if(h&&!SEL.set.has(x.p)&&h.reduce((a,v,k)=>a+(v!=b[k]),0)<=(cfg.sim??18)){SEL.set.add(x.p);add.push(x.p)}}));
  w.remove();SEL.sim={ref:it.p,added:add};refreshSel();toast(add.length?`${add.length}件を追加しました（もう一度押すと解除）`:'似た画像はありません',2000)}
-async function delSel(){const ps=[...SEL.set];if(!ps.length)return;if(!confirm(`${ps.length}件をゴミ箱へ移動しますか？`))return;
+async function delSel(){const ps=[...SEL.set];if(!ps.length)return;if(!await confirmDlg(`${ps.length}件をゴミ箱へ移動しますか？`,'移動する'))return;
  const ok=new Set(),w=toast('移動中…',600000);
  for(const p of ps){try{await P.move({src:p,dir:tdir(p),nomedia:true});ok.add(p)}catch(e){}}
  w.remove();RS.items=RS.items.filter(x=>!ok.has(x.p));setSel(false);drawRecent();toast(`${ok.size}件をゴミ箱へ移動しました`,2000)}
 $('#sx').onclick=()=>setSel(false);$('#sa').onclick=selDay;$('#ss').onclick=similar;$('#sdl').onclick=delSel;
 
+/* 確認ダイアログ（ネイティブconfirmの置き換え。背面タップや戻る操作では false） */
+function confirmDlg(msg,okText='OK'){return new Promise(res=>{let done=0;const fin=v=>{if(!done){done=1;res(v)}};
+ const el=document.createElement('div');el.className='shd';
+ el.innerHTML=`<div class="sh"><div class="sb">${esc(msg)}</div><div class="sbt"><button class="pri ok">${esc(okText)}</button><button class="cn">キャンセル</button></div></div>`;
+ layer(el,()=>fin(false));
+ el.querySelector('.ok').onclick=()=>{fin(true);back()};
+ el.querySelector('.cn').onclick=()=>back();
+ el.onclick=e=>{if(e.target==el)back()}})}
+
 /* 名前入力ダイアログ（現在の名前を表示・クリア・元に戻す） */
-function ask(t,val,ok){const el=document.createElement('div');el.className='shd';
- el.innerHTML=`<div class="sh"><b>${esc(t)}</b><div class="sb"><input class="rn" value="${esc(val)}"></div><div class="sbt"><div style="display:flex;gap:8px"><button class="cl" style="flex:1">クリア</button><button class="rs" style="flex:1">元の名前に戻す</button></div><button class="pri ok">変更</button><button class="cn">キャンセル</button></div></div>`;
+function ask(t,val,ok,okLabel='変更'){const el=document.createElement('div');el.className='shd';
+ el.innerHTML=`<div class="sh"><b>${esc(t)}</b><div class="sb"><input class="rn" value="${esc(val)}"></div><div class="sbt"><div style="display:flex;gap:8px"><button class="cl" style="flex:1">クリア</button><button class="rs" style="flex:1">元の名前に戻す</button></div><button class="pri ok">${esc(okLabel)}</button><button class="cn">キャンセル</button></div></div>`;
  layer(el);const i=el.querySelector('.rn');
  el.querySelector('.cl').onclick=()=>{i.value='';i.focus()};
  el.querySelector('.rs').onclick=()=>{i.value=val;i.focus()};
@@ -442,8 +465,8 @@ function search(){
  q('.q').focus()}
 
 /* フォルダの新規作成（作成先を選んでから名前を入力） */
-function mkFolder(){pick(async p=>{const n=prompt('新しいフォルダ名');if(!n)return;
- try{await P.mkdir({p:p+'/'+n});(cfg.made=cfg.made||[]).push(p+'/'+n);save();toast('作成しました');show('dir')}catch(e){toast('作成できません')}},'作成先を選択')}
+function mkFolder(){pick(p=>ask('新しいフォルダ名','',async n=>{if(!n)return;
+ try{await P.mkdir({p:p+'/'+n});(cfg.made=cfg.made||[]).push(p+'/'+n);save();toast('作成しました');show('dir')}catch(e){toast('作成できません')}},'作成'),'作成先を選択')}
 
 /* 設定 */
 function settings(){
@@ -462,7 +485,7 @@ function settings(){
   if(d.u!=null||d.d!=null){const i=+(d.u??d.d),j=d.u!=null?i-1:i+1;if(j>=0&&j<cfg.slots.length){[cfg.slots[i],cfg.slots[j]]=[cfg.slots[j],cfg.slots[i]];save();settings()}}}}
 
 async function emptyTrash(){const r=await P.trash({});if(!r.n)return toast('ゴミ箱は空です');
- if(!confirm(`ゴミ箱の画像${r.n}件を完全に削除します。元に戻せません。よろしいですか？`))return;
+ if(!await confirmDlg(`ゴミ箱の画像${r.n}件を完全に削除します。元に戻せません。よろしいですか？`,'完全に削除'))return;
  const x=await P.trash({del:true});toast(`${x.n}件を削除しました`);settings()}
 
 /* 自動更新（起動時にオンラインなら新しいapp.htmlを取得。反映は次回起動時） */
@@ -478,7 +501,8 @@ async function checkUpd(manual){if(cfg.updOff&&!manual)return;
  const now=bldOf(document.head.innerHTML);
  if(bldOf(t)<=now){manual&&toast('最新です（ビルド'+now+'）',2000);return}
  localStorage.nm_upd=t;
- if(manual&&confirm('更新を取得しました。今すぐ再読み込みしますか？'))location.replace('index.html');else toast('更新を取得しました。次回起動時に反映されます',4000)}
+ if(manual&&await confirmDlg('更新を取得しました。今すぐ再読み込みしますか？','再読み込み'))return location.replace('index.html');
+ toast('更新を取得しました。次回起動時に反映されます',4000)}
 
 function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_seen||0;
  if(seen&&seen!=bd)toast(`ビルド${bd}に${seen<bd?'更新':'切り替え'}しました`,3500);localStorage.nm_seen=bd}
