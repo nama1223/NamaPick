@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="3">
+<meta name="app-build" content="4">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -268,21 +268,19 @@ function view(list,idx,sorting,onClose){
 
 /* 全画面表示（ピンチ拡大・ドラッグ移動。縦長画像は幅いっぱいで上から表示。タップで閉じる） */
 function zoom(list,idx,cb){
- const f=document.createElement('div'),im=new Image(),ps=new Map();f.className='fs';f.append(im);f.insertAdjacentHTML('beforeend','<i class="ar l">‹</i><i class="ar r">›</i>');layer(f,()=>clearTimeout(tm));
+ const f=document.createElement('div'),ps=new Map();let im=new Image();f.className='fs';f.append(im);f.insertAdjacentHTML('beforeend','<i class="ar l">‹</i><i class="ar r">›</i>');layer(f,()=>clearTimeout(tm));
  let s=1,x=0,y=0,min=1,max=8,W,H,nw,nh,mv=0,t0=0,tm,lt=0,s0=1,tx=0,ty=0,pz=0,dxo=0,ind=0,lock=0;
  const ap=()=>{const w=nw*s,h=nh*s;x=w<=W?(W-w)/2:Math.min(0,Math.max(W-w,x));y=h<=H?(H-h)/2:Math.min(0,Math.max(H-h,y));im.style.transform=`translateX(${dxo}px) translate(${x}px,${y}px) scale(${s})`};
  const zm=(r,cx,cy)=>{const n=Math.min(max,Math.max(min,s*r));x=cx-(cx-x)*n/s;y=cy-(cy-y)*n/s;s=n};
  im.onload=()=>{nw=im.naturalWidth;nh=im.naturalHeight;W=f.clientWidth;H=f.clientHeight;
-  const c=Math.min(W/nw,H/nh);s=nh/nw>2.2?W/nw:c;min=Math.min(c,s);s0=s;max=Math.max(8*s,4);x=0;y=0;dxo=ind*W;im.style.transition='none';ap();
-  if(ind){im.offsetWidth;im.style.transition='transform .18s ease-out';dxo=0;ap()}ind=0;lock=0};
- im.onerror=()=>{ind=0;lock=0};
+  const c=Math.min(W/nw,H/nh);s=nh/nw>2.2?W/nw:c;min=Math.min(c,s);s0=s;max=Math.max(8*s,4);x=0;y=0;dxo=0;im.style.transition='none';ap();prel(idx-1);prel(idx+1)};
  f.onpointerdown=e=>{if(lock)return;clearTimeout(tm);im.style.transition='none';f.setPointerCapture(e.pointerId);ps.set(e.pointerId,[e.clientX,e.clientY]);if(ps.size==1){mv=0;t0=Date.now();tx=ty=0;pz=0}};
  f.onpointermove=e=>{const o=ps.get(e.pointerId);if(!o)return;const a=[...ps.values()];ps.set(e.pointerId,[e.clientX,e.clientY]);const b=[...ps.values()];
   if(b.length==2){zm(Math.hypot(b[0][0]-b[1][0],b[0][1]-b[1][1])/Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2);mv+=99;pz=1}
   else{const u=e.clientX-o[0],v=e.clientY-o[1];x+=u;y+=v;tx+=u;ty+=v;mv+=Math.abs(u)+Math.abs(v);dxo=!pz&&nw*s<=W+1&&Math.abs(tx)>Math.abs(ty)?tx:0}ap()};
  f.onpointerup=e=>{ps.delete(e.pointerId);if(ps.size||lock)return;
   const d=tx<0?1:-1,nx=idx+d;
-  if(!pz&&nw*s<=W+1&&Math.abs(tx)>70&&Math.abs(tx)>Math.abs(ty)*1.5&&list[nx])return go(nx,d);
+  if(!pz&&nw*s<=W+1&&Math.abs(tx)>50&&Math.abs(tx)>Math.abs(ty)*1.5&&list[nx])return go(nx,d);
   if(dxo){dxo=0;im.style.transition='transform .15s';ap()}
   if(mv>=12||Date.now()-t0>=500)return;
   if(s<=s0*1.2&&(e.clientX<W*.2||e.clientX>W*.8)){const d2=e.clientX<W/2?-1:1;if(list[idx+d2])go(idx+d2,d2);return}
@@ -290,8 +288,15 @@ function zoom(list,idx,cb){
   if(n-lt<300){lt=0;if(s>s0*1.2){s=s0;x=0;y=0}else zm(2.5,e.clientX,e.clientY);ap()}
   else{lt=n;tm=setTimeout(back,280)}};
  f.onpointercancel=e=>ps.delete(e.pointerId);
- const go=(n,d)=>{lock=1;dxo=-d*W;im.style.transition='transform .15s ease-in';ap();setTimeout(()=>{idx=n;cb&&cb(n);ind=d;ld()},150)};
- const ld=()=>{im.src=U(list[idx].p);[idx-1,idx+1].forEach(k=>list[k]&&(new Image().src=U(list[k].p)))};ld()}
+ const pre={},prel=k=>{if(list[k]&&!pre[k]){const i=new Image();i.draggable=false;i.src=U(list[k].p);i.decode&&i.decode().catch(()=>{});pre[k]=i}};
+ const go=(n,d)=>{lock=1;const inc=pre[n]||(prel(n),pre[n]);
+  const run=()=>{const a=inc.naturalWidth,b=inc.naturalHeight,c=Math.min(W/a,H/b),s2=b/a>2.2?W/a:c,x2=(W-a*s2)/2,y2=b*s2<=H?(H-b*s2)/2:0,
+    t2=o=>`translateX(${o}px) translate(${x2}px,${y2}px) scale(${s2})`;
+   inc.style.transition='none';inc.style.transform=t2(d*W);f.prepend(inc);inc.offsetWidth;
+   im.style.transition=inc.style.transition='transform .16s ease-out';dxo=-d*W;ap();inc.style.transform=t2(0);
+   setTimeout(()=>{im.remove();im=inc;delete pre[n];idx=n;cb&&cb(n);nw=a;nh=b;s=s2;min=Math.min(c,s2);s0=s2;max=Math.max(8*s2,4);x=x2;y=y2;dxo=0;im.style.transition='none';ap();lock=0;prel(n-1);prel(n+1)},170)};
+  if(inc.complete&&inc.naturalWidth)run();else{inc.onload=run;inc.onerror=()=>{lock=0}}};
+ im.src=U(list[idx].p)}
 
 /* 保存先フォルダの選択 */
 function pick(done,ttl='保存先フォルダを選択'){
@@ -404,12 +409,15 @@ async function checkUpd(manual){if(cfg.updOff&&!manual)return;
  const now=bldOf(document.head.innerHTML);
  if(bldOf(t)<=now){manual&&toast('最新です（ビルド'+now+'）',2000);return}
  localStorage.nm_upd=t;
- if(manual&&confirm('更新を取得しました。今すぐ再読み込みしますか？'))location.replace('index.html');else toast('更新を取得しました。次回起動時に反映されます',2500)}
+ if(manual&&confirm('更新を取得しました。今すぐ再読み込みしますか？'))location.replace('index.html');else toast('更新を取得しました。次回起動時に反映されます',4000)}
+
+function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_seen||0;
+ if(seen&&seen!=bd)toast(`ビルド${bd}に${seen<bd?'更新':'切り替え'}しました`,3500);localStorage.nm_seen=bd}
 
 /* 起動 */
 async function init(){localStorage.nm_try=0;
  if(!(await P.access()).ok){B.innerHTML='<div class="msg"><p>「すべてのファイルへのアクセス」を許可してください</p><button class="pri" id="ga">許可画面を開く</button></div>';$('#ga').onclick=()=>P.requestAccess();return}
- ready=true;vols=(await P.vols()).vols;show('recent');checkUpd()}
+ ready=true;vols=(await P.vols()).vols;show('recent');upNote();checkUpd()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ready)init()});
 init();
 </script>
