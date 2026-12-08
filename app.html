@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="7">
+<meta name="app-build" content="8">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -83,11 +83,12 @@ button{touch-action:manipulation}
 .srt{display:flex;gap:8px;align-items:center;padding:6px 12px 2px}
 .srt select{flex:1;font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px}
 .tgl{display:inline-block;width:22px;flex:none;color:var(--dim);font-size:13px}
-.darm{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:#000a;color:var(--tx);padding:9px 16px 11px;border-radius:16px;z-index:5;text-align:center;font-size:13px;white-space:nowrap}
-.darm .db{height:2px;background:#fff2;border-radius:1px;margin-top:7px;overflow:hidden}
-.darm .db i{display:block;height:100%;background:var(--dim);border-radius:1px}
-.darm .dc{color:var(--dim);font-size:11px;margin-top:5px}
-.ic.arm{background:#ffffff22;border-radius:8px}
+.darm{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:#000c;color:var(--tx);padding:18px 26px 20px;border-radius:18px;z-index:5;text-align:center;font-size:17px;line-height:1.5;white-space:nowrap;max-width:92vw}
+.darm .db{height:4px;background:#fff2;border-radius:2px;margin-top:12px;overflow:hidden}
+.darm .db i{display:block;height:100%;background:var(--dim);border-radius:2px}
+.darm .dc{color:var(--dim);font-size:14px;margin-top:9px}
+.darm.fix{position:fixed;top:calc(64px + env(safe-area-inset-top));z-index:30;white-space:normal;min-width:min(78vw,340px)}
+.ic.arm,button.arm{background:#ffffff2e;border-radius:8px}
 .trow small{display:block}
 </style>
 </head>
@@ -139,6 +140,7 @@ const dkey=(t,m)=>{const d=new Date(t),y=d.getFullYear(),py=y==new Date().getFul
  return m=='y'?y+'年':m=='m'?`${y}年${d.getMonth()+1}月`:`${py}${d.getMonth()+1}月${d.getDate()}日`};
 const sob=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))more()},{rootMargin:'1500px'});
 async function recent(){RS.items=[];RS.next=0;RS.end=false;
+ B.replaceChildren(Object.assign(document.createElement('div'),{className:'msg',textContent:'読み込み中…'}));
  let lpT,lpX=0,lpY=0;
  B.onpointerdown=e=>{const c=e.target.closest('.cell');if(!c||RS.mode!='d')return;lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);
   lpT=setTimeout(()=>{lpT=-1;navigator.vibrate&&navigator.vibrate(20);if(!SEL.on)setSel(true);toggle(c.dataset.p,true)},450)};
@@ -150,7 +152,8 @@ async function recent(){RS.items=[];RS.next=0;RS.end=false;
   if(e.clientX-r.left<40&&r.bottom-e.clientY<40)zoom(RS.items,+c.dataset.i);else toggle(c.dataset.p)};
  await more()}
 async function more(){if(RS.busy||RS.end)return;RS.busy=1;
- const r=await P.recent({n:1500,o:RS.next});RS.busy=0;RS.next=r.next;if(r.items.length<1500)RS.end=true;
+ const n=RS.items.length?1500:400;
+ const r=await P.recent({n,o:RS.next});RS.busy=0;RS.next=r.next;if(r.items.length<n)RS.end=true;
  RS.items.push(...r.items);drawRecent()}
 function drawRecent(){if(curTab!='recent')return;
  const st=B.scrollTop,m=RS.mode,w=document.createElement('div');let key,g;w.className='rw';
@@ -238,7 +241,8 @@ async function folders(s){
   const tm=cfg.dirSort.k=='time';
   dirSorted(vis).forEach(f=>row(mk(f.p),base(f.p),rel(f.p)+(tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):''),f.n,()=>openList(base(f.p),dirItems(f.p))));
   if(tm){const need=vis.filter(f=>DIR.mt[f.p]==null);
-   if(need.length)(async()=>{for(let i=0;i<need.length;i+=6)await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)));
+   if(need.length)(async()=>{for(let i=0;i<need.length;i+=6){if(curTab!='dir')return;
+     await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)))}
     if(curTab=='dir'&&cfg.dirView!='tree'&&(cfg.dirSort||{}).k=='time')folders(0)})()}
  }
  B.replaceChildren(h)}
@@ -413,7 +417,10 @@ function editSlot(i,after){pick(p=>{const s=cfg.slots[i];s.p=p;s.n=s.n||base(p);
 /* 複数選択（日別表示で長押し） */
 const SEL={on:0,set:new Set(),last:null},HC={};
 const tdir=p=>(vol(p)?.path||'/storage/emulated/0')+'/SorterTrash';
-function refreshSel(){B.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=SEL.set.size+'件選択'}
+let selDelUntil=0,selDelTimer=0;const selDov=document.createElement('div');
+selDov.className='darm fix';selDov.hidden=true;document.querySelector('#app').append(selDov);
+function disarmSelDel(){selDelUntil=0;clearInterval(selDelTimer);selDelTimer=0;selDov.hidden=true;$('#sdl').classList.remove('arm')}
+function refreshSel(){disarmSelDel();B.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=SEL.set.size+'件選択'}
 function setSel(on){SEL.on=on?1:0;SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;B.classList.toggle('sel',!!on);$('#zb').hidden=!!on||curTab!='recent';refreshSel()}
 function toggle(p,force){if(force===true||!SEL.set.has(p))SEL.set.add(p);else SEL.set.delete(p);SEL.last=p;refreshSel()}
 function selDay(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast('先に画像を選択してください');
@@ -434,7 +441,14 @@ async function similar(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return 
  const add=[];for(let i=0;i<cand.length;i+=8)await Promise.all(cand.slice(i,i+8).map(async x=>{const h=await dh(x.p);
   if(h&&!SEL.set.has(x.p)&&h.reduce((a,v,k)=>a+(v!=b[k]),0)<=(cfg.sim??18)){SEL.set.add(x.p);add.push(x.p)}}));
  w.remove();SEL.sim={ref:it.p,added:add};refreshSel();toast(add.length?`${add.length}件を追加しました（もう一度押すと解除）`:'似た画像はありません',2000)}
-async function delSel(){const ps=[...SEL.set];if(!ps.length)return;if(!await confirmDlg(`${ps.length}件をゴミ箱へ移動しますか？`,'移動する'))return;
+async function delSel(){const ps=[...SEL.set];if(!ps.length)return;
+ if(Date.now()>selDelUntil){selDelUntil=Date.now()+3000;
+  selDov.innerHTML=`<div>もう一度 🗑 を押すと<br>${ps.length}件をゴミ箱へ移動します</div><div class="db"><i></i></div><div class="dc"></div>`;
+  selDov.hidden=false;$('#sdl').classList.add('arm');clearInterval(selDelTimer);
+  const tick=()=>{const r=selDelUntil-Date.now();if(r<=0)return disarmSelDel();
+   selDov.querySelector('.dc').textContent='あと '+Math.ceil(r/1000)+' 秒';
+   selDov.querySelector('.db i').style.width=(r/30)+'%'};tick();selDelTimer=setInterval(tick,100);return}
+ disarmSelDel();
  const ok=new Set(),w=toast('移動中…',600000);
  for(const p of ps){try{await P.move({src:p,dir:tdir(p),nomedia:true});ok.add(p)}catch(e){}}
  w.remove();RS.items=RS.items.filter(x=>!ok.has(x.p));setSel(false);drawRecent();toast(`${ok.size}件をゴミ箱へ移動しました`,2000)}
