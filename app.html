@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="6">
+<meta name="app-build" content="7">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -83,6 +83,11 @@ button{touch-action:manipulation}
 .srt{display:flex;gap:8px;align-items:center;padding:6px 12px 2px}
 .srt select{flex:1;font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px}
 .tgl{display:inline-block;width:22px;flex:none;color:var(--dim);font-size:13px}
+.darm{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:#000a;color:var(--tx);padding:9px 16px 11px;border-radius:16px;z-index:5;text-align:center;font-size:13px;white-space:nowrap}
+.darm .db{height:2px;background:#fff2;border-radius:1px;margin-top:7px;overflow:hidden}
+.darm .db i{display:block;height:100%;background:var(--dim);border-radius:1px}
+.darm .dc{color:var(--dim);font-size:11px;margin-top:5px}
+.ic.arm{background:#ffffff22;border-radius:8px}
 .trow small{display:block}
 </style>
 </head>
@@ -259,9 +264,11 @@ function view(list,idx,sorting,onClose){
  let cur=Math.max(0,Math.min(idx,list.length-1)),x0=null,dx=0;const undo=[];
  const el=document.createElement('div');
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div></div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
- layer(el,onClose);
+ let vCleanup=null;
+ layer(el,()=>{vCleanup&&vCleanup();onClose&&onClose()});
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
- const render=()=>{
+ let disarmDel=()=>{};
+ const render=()=>{disarmDel();
   trk.style.transition='none';trk.style.transform='';trk.replaceChildren();
   q('.ti').textContent=list.length?`${cur+1} / ${list.length}　${base(list[cur].p)}`:'';
   if(!list.length){trk.innerHTML='<p class="msg">画像はありません</p>';return}
@@ -288,6 +295,17 @@ function view(list,idx,sorting,onClose){
 
  if(!sorting){
   const cu=()=>list[cur];
+  let delUntil=0,delTimer=0,delBusy=0;
+  const delBtn=el.querySelector('[data-a="del"]'),dov=document.createElement('div');
+  dov.className='darm';dov.hidden=true;
+  dov.innerHTML='<div>もう一度 🗑 を押すとゴミ箱へ移動します</div><div class="db"><i></i></div><div class="dc"></div>';
+  el.append(dov);
+  disarmDel=()=>{delUntil=0;clearInterval(delTimer);delTimer=0;dov.hidden=true;delBtn.classList.remove('arm')};
+  vCleanup=disarmDel;
+  const armDel=()=>{delUntil=Date.now()+3000;dov.hidden=false;delBtn.classList.add('arm');clearInterval(delTimer);
+   const tick=()=>{const r=delUntil-Date.now();if(r<=0)return disarmDel();
+    dov.querySelector('.dc').textContent='あと '+Math.ceil(r/1000)+' 秒';
+    dov.querySelector('.db i').style.width=(r/30)+'%'};tick();delTimer=setInterval(tick,100)};
   const rot=async()=>{const it=cu();toast('回転中…');try{await P.rotate({p:it.p,deg:90});ver[it.p]=Date.now();render()}catch(e){er(e)}};
   const ren=()=>{const it=cu(),o=base(it.p);ask('名前を変更',o,n=>{if(!n||n==o)return;
    const nn=/\.[A-Za-z0-9]+$/.test(n)?n:n+o.slice(o.lastIndexOf('.'));
@@ -296,9 +314,11 @@ function view(list,idx,sorting,onClose){
   const act={
    share:()=>cu()&&P.share({p:cu().p}).catch(er),
    print:()=>cu()&&P.print({p:cu().p}).catch(er),
-   del:async()=>{const it=cu();if(!it||!await confirmDlg('ゴミ箱へ移動しますか？','移動する'))return;
+   del:async()=>{const it=cu();if(!it||delBusy)return;
+    if(Date.now()>delUntil){armDel();return}
+    delBusy=1;disarmDel();
     try{await P.move({src:it.p,dir:(vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',nomedia:true});
-     list.splice(cur,1);if(cur>=list.length)cur=list.length-1;render()}catch(e){er(e)}},
+     list.splice(cur,1);if(cur>=list.length)cur=list.length-1;render()}catch(e){er(e)}delBusy=0},
    info:()=>{const it=cu();if(!it)return;const im=trk.querySelector('[data-k="0"] img'),
     sz=it.s>1048576?(it.s/1048576).toFixed(1)+' MB':Math.round(it.s/1024)+' KB',
     row=(a,b)=>`<tr><td>${a}</td><td>${esc(b)}</td></tr>`;
