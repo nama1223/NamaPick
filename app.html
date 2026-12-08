@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="11">
+<meta name="app-build" content="12">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -87,6 +87,8 @@ button{touch-action:manipulation}
 .thm button{display:flex;align-items:center;gap:7px}
 .thm button.on{outline:2px solid var(--ac);outline-offset:1px;font-weight:700}
 .thm .sw{width:18px;height:18px;border-radius:50%;flex:none;border:1px solid #0006}
+.ckb{font-size:21px;background:none;border:0;padding:8px 10px;flex:none;color:var(--dim)}
+.ckb.on{color:var(--ac)}
 .pinb{background:none;border:0;font-size:17px;padding:6px 2px 6px 6px;line-height:1;flex:none}
 .pinb.off{opacity:.28;filter:grayscale(1)}
 .darm{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:#000c;color:var(--ovtx,#e9ecef);padding:18px 26px 20px;border-radius:18px;z-index:5;text-align:center;font-size:17px;line-height:1.5;white-space:nowrap;max-width:92vw}
@@ -440,6 +442,40 @@ function pick(done,ttl='保存先フォルダを選択'){
  draw()}
 function editSlot(i,after){pick(p=>{const s=cfg.slots[i];s.p=p;s.n=s.n||base(p);save();after&&after()})}
 
+/* フォルダをまとめて選択して仕分け先に登録（階層を移動しても選択は保持される） */
+function pickMulti(done){
+ let path=cfg.keep!==false&&cfg.last&&vol(cfg.last)?cfg.last:'';const el=document.createElement('div');layer(el);
+ const sel=new Map();
+ const crumbs=()=>{const v=vol(path);let a=v.path;return mk(a)+[[v.label,a],...path.slice(a.length).split('/').filter(Boolean).map(n=>[n,a+='/'+n])].map(([n,q],i)=>`<a data-p="${esc(q)}">${i?'/':''}${esc(n)}</a>`).join('')};
+ const up=()=>{if(!path)return back();path=vols.some(v=>v.path==path)?'':path.slice(0,path.lastIndexOf('/'));draw()};
+ async function draw(){
+  el.innerHTML=`<div class="hd"><button class="bk">‹</button><div class="bc">${path?crumbs():'フォルダをまとめて選択'}</div>${path?'<button class="nf">＋</button>':''}<button class="pri ok">決定（${sel.size}件）</button></div><div class="ls"></div>`;
+  el.querySelector('.bk').onclick=up;
+  const bc=el.querySelector('.bc');bc.querySelectorAll('a').forEach(a=>a.onclick=()=>{path=a.dataset.p;draw()});bc.scrollLeft=bc.scrollWidth;
+  el.querySelector('.ok').onclick=()=>{if(!sel.size)return toast('フォルダが選ばれていません');cfg.last=path;save();done([...sel.keys()]);back()};
+  if(path)el.querySelector('.nf').onclick=()=>ask('新しいフォルダ名','',async n=>{if(!n)return;await P.mkdir({p:path+'/'+n});draw()},'作成');
+  const ls=el.querySelector('.ls'),rows=[];
+  const ckBtn=p=>{const b=document.createElement('button');b.className='ckb'+(sel.has(p)?' on':'');b.textContent=sel.has(p)?'☑':'☐';
+   b.onclick=e=>{e.stopPropagation();if(sel.has(p))sel.delete(p);else sel.set(p,1);
+    b.className='ckb'+(sel.has(p)?' on':'');b.textContent=sel.has(p)?'☑':'☐';
+    el.querySelector('.ok').textContent=`決定（${sel.size}件）`};return b};
+  if(path){const d=document.createElement('div');d.className='row';
+   d.innerHTML=`<div><b>（このフォルダ自体）</b><small>${esc(rel(path))}</small></div>`;
+   d.append(ckBtn(path));d.onclick=()=>{const b=d.querySelector('.ckb');b.click()};rows.push(d)}
+  const items=path?(await P.dirs({p:path})).items.map(n=>[n,path+'/'+n]):vols.map(v=>[v.label,v.path]);
+  items.forEach(([n,p])=>{const d=document.createElement('div');d.className='row';
+   d.innerHTML=`<div>${mk(p)}<b>${esc(n)}</b></div>`;
+   if(path)d.append(ckBtn(p));
+   d.onclick=()=>{path=p;draw()};rows.push(d)});
+  ls.replaceChildren(...rows)}
+ draw()}
+function addSlotsBulk(paths){
+ const have=new Set(cfg.slots.map(s=>s.p).filter(Boolean));let added=0,skip=0;
+ for(const p of paths){if(have.has(p)){skip++;continue}
+  let s=cfg.slots.find(s=>!s.p);if(!s){s={n:'',p:''};cfg.slots.push(s)}
+  s.p=p;if(!s.n)s.n=base(p);have.add(p);added++}
+ save();return{added,skip}}
+
 /* 複数選択（日別表示で長押し） */
 const SEL={on:0,set:new Set(),last:null},HC={};
 const tdir=p=>(vol(p)?.path||'/storage/emulated/0')+'/SorterTrash';
@@ -534,7 +570,7 @@ function settings(){
  const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="名前"><small>${s.p?mk(s.p)+esc(rel(s.p)):'未設定'}</small></div><button data-e="${i}">変更</button>${s.p?`<button data-c="${i}">空</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button></div>`;
  const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">仕分け</button><button data-st="other" class="${setTab=='other'?'on':''}">その他</button></div></div>`;
  if(setTab=='sort'){
-  B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
+  B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button><button data-addm="1">フォルダをまとめて追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
  }else{
   const thm=Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${t.ac}"></span>${t.n}</button>`).join('');
   B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><div>追加の更新用URL（任意・最優先で確認）<input data-up="1" value="${esc(cfg.upd||'')}" placeholder="https://…/app.html"></div></div><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
@@ -546,6 +582,8 @@ function settings(){
   if(d.e!=null)editSlot(+d.e,settings);
   if(d.c!=null){cfg.slots[d.c]={n:'',p:''};save();settings()}
   if(d.add){cfg.slots.push({n:'',p:''});save();settings()}
+  if(d.addm)pickMulti(ps=>{const r=addSlotsBulk(ps);settings();
+   toast(r.added?`${r.added}件を登録しました`+(r.skip?`（登録済みの${r.skip}件は除きました）`:''):'選んだフォルダは全部登録済みでした',2500)});
   if(d.tr)emptyTrash();
   if(d.chk)checkUpd(1);
   if(d.rst){cfg.updOff=true;save();delete localStorage.nm_upd;location.replace('index.html')}
