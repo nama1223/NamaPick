@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="2">
-<meta name="app-build" content="18">
+<meta name="app-build" content="19">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -149,11 +149,9 @@ function show(t){if(SEL.on)setSel(false);curTab=t;document.querySelectorAll('#ta
 /* サムネイル付きグリッド */
 const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;obs.unobserve(e.target);
  const el=e.target,p=el.dataset.p,set=x=>el.style.backgroundImage=`url("${U(x)}")`;
- P.thumb({p,s:256}).then(r=>{const t=r.p||p;set(t);
-  /* 縦長画像は256pxでは横幅が数十pxしか残らず潰れるので、ネイティブ側で中央の正方形に切り抜いたサムネイルを取り直す（apk-ver 2〜） */
-  const im=new Image();im.onload=()=>{if(!el.isConnected||!im.naturalWidth)return;const ra=im.naturalHeight/im.naturalWidth;
-   if(ra>=2.5)P.thumb({p,s:256,sq:1}).then(r2=>{if(el.isConnected&&r2.p)set(r2.p)}).catch(()=>{})};
-  im.src=U(t)},()=>set(p))}),{rootMargin:'400px'});
+ /* グリッドのセルは正方形なので、画像は最初からネイティブ側で中央の正方形に切り抜いたサムネイルを使う（apk-ver 2〜）。動画は従来方式 */
+ const isVid=/\.(mp4|mov|m4v|3gp|mkv|webm|avi)$/i.test(p);
+ P.thumb(isVid?{p,s:256}:{p,s:256,sq:true}).then(r=>set(r.p||p),()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
  items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.onclick=()=>open(i);
   const m=cfg.marks[it.p];if(m)d.innerHTML=`<b class="hb">${esc(cfg.hold[m-1])}</b>`;g.append(d);obs.observe(d)});return g}
