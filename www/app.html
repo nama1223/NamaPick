@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="24">
+<meta name="app-build" content="25">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -48,7 +48,7 @@ input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l
 .vui input{flex:1;accent-color:var(--ac)}
 .sl:fullscreen{background:#000}
 .sl:fullscreen video{width:100%;height:100%;object-fit:contain}
-.sl:fullscreen .vui{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.sl:fullscreen .vui{bottom:calc(12px + env(safe-area-inset-bottom,0px));padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
 .vsk{position:absolute;left:50%;top:16%;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;border-radius:14px;padding:6px 14px;font-size:15px;z-index:4;pointer-events:none}
 .dst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .dst button{padding:11px 2px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -319,7 +319,7 @@ function view(list,idx,sorting,onClose){
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
  let vCleanup=null,curVid=null,curVsk=null,seekDrag=null;
  const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
- const fsReset=()=>{if(!document.fullscreenElement&&P.setOrient)P.setOrient({mode:''}).catch(()=>{})};
+ let oLock=false;const fsReset=()=>{if(!document.fullscreenElement){oLock=false;if(P.setOrient)P.setOrient({mode:''}).catch(()=>{})}};
  document.addEventListener('fullscreenchange',fsReset);
  layer(el,()=>{vCleanup&&vCleanup();document.removeEventListener('fullscreenchange',fsReset);if(P.setOrient)P.setOrient({mode:''}).catch(()=>{});onClose&&onClose()});
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
@@ -334,6 +334,7 @@ function view(list,idx,sorting,onClose){
    const s=document.createElement('div');s.className='sl';s.dataset.k=k;s.style.cssText=`width:${sw}px;left:${w/2-sw/2+k*X}px;transform:scale(${k?R:1})`;
    s.innerHTML=(it.v?`<video src="${U(it.p)}" playsinline preload="metadata"></video>`+(k==0?`<div class="vp">▶</div><div class="vsk" hidden></div><div class="vui"><button data-v="-30">«30秒</button><button data-v="-10">«10秒</button><button data-v="play">▶</button><button data-v="10">10秒»</button><button data-v="30">30秒»</button><input class="vs" type="range" min="0" max="1000" value="0"><button data-v="fs">⛶</button></div>`:''):`<img src="${U(it.p)}" draggable="false">`)+(cfg.marks[it.p]?`<b class="hb">${esc(cfg.hold[cfg.marks[it.p]-1])}</b>`:'');
    trk.append(s)}
+  trk.querySelectorAll('.sl').forEach(sl2=>{const kk=+sl2.dataset.k;if(!kk)return;const it2=list[cur+kk],vv=sl2.querySelector('video');if(it2&&it2.v&&vv)P.thumb({p:it2.p,s:512}).then(r=>{if(r&&r.p)vv.poster=U(r.p)}).catch(()=>{})});
   const vid=trk.querySelector('[data-k="0"] video');curVid=vid||null;curVsk=trk.querySelector('.vsk');
   if(vid){const ui=trk.querySelector('.vui'),vp=trk.querySelector('.vp'),pb=ui.querySelector('[data-v="play"]'),vs=ui.querySelector('.vs');
    const sync=()=>{pb.textContent=vid.paused?'▶':'❚❚';vp.style.display=vid.paused?'flex':'none';if(vid.duration)vs.value=Math.round(vid.currentTime/vid.duration*1000)};
@@ -353,7 +354,8 @@ function view(list,idx,sorting,onClose){
    vs.oninput=()=>{if(vid.duration)vid.currentTime=vid.duration*vs.value/1000};
    ui.querySelector('[data-v="fs"]').onclick=()=>{const sl=trk.querySelector('[data-k="0"]');
     if(document.fullscreenElement)document.exitFullscreen();
-    else if(sl.requestFullscreen)sl.requestFullscreen().then(()=>{if(vid.videoWidth>vid.videoHeight){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});if(P.setOrient)P.setOrient({mode:'landscape'}).catch(()=>{})}}).catch(()=>{})};
+    else if(oLock&&P.setOrient){oLock=false;P.setOrient({mode:''}).catch(()=>{})}
+    else if(sl.requestFullscreen)sl.requestFullscreen().then(()=>{if(vid.videoWidth>vid.videoHeight){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});if(P.setOrient){oLock=true;P.setOrient({mode:'landscape'}).catch(()=>{})}}}).catch(()=>{})};
    sync()}};
  const fs=()=>zoom(list,cur,i=>{cur=i;render()});
  q('.bk').onclick=back;
@@ -616,7 +618,7 @@ function sheet(t,body,btns){const el=document.createElement('div');el.className=
 
 /* ファイル名検索 */
 function search(){
- const el=document.createElement('div');let tm,sq=0,res=null,srt='';
+ const el=document.createElement('div');let tm,sq=0,res=null;
  el.innerHTML='<div class="hd"><button class="bk">‹</button><input class="q" placeholder="ファイル名で検索"></div><div class="sc"></div>';layer(el);
  const q=s=>el.querySelector(s);q('.bk').onclick=back;
  q('.q').oninput=e=>{clearTimeout(tm);tm=setTimeout(async()=>{const v=e.target.value.trim();
@@ -632,11 +634,17 @@ function search(){
     d.innerHTML=`<div>${mk(f.p)}<b>${esc(base(f.p))}</b><small>${esc(rel(f.p))}</small></div><i>${f.n}枚</i>`;
     d.onclick=()=>{back();openList(base(f.p),dirItems(f.p))};w.append(d)});
    const hd2=document.createElement('div');hd2.className='dh';hd2.textContent='ファイル';w.append(hd2)}
-  if(items.length){const bar=document.createElement('div');bar.className='sbar';
-   bar.innerHTML=[['','検索順'],['name','名前順'],['new','新しい順'],['old','古い順'],['big','サイズ大きい順'],['small','サイズ小さい順']].map(([k,l])=>`<button data-s="${k}" class="${srt==k?'on':''}">${l}</button>`).join('');
-   bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{srt=b.dataset.s;draw()});w.append(bar);
-   const its=[...items],bn=x=>base(x.p).toLowerCase();
-   if(srt=='name')its.sort((a,b)=>bn(a)<bn(b)?-1:1);else if(srt=='new')its.sort((a,b)=>b.t-a.t);else if(srt=='old')its.sort((a,b)=>a.t-b.t);else if(srt=='big')its.sort((a,b)=>b.s-a.s);else if(srt=='small')its.sort((a,b)=>a.s-b.s);
+  if(items.length){const so=cfg.searchSort||{k:'time',d:-1};
+   const bar=document.createElement('div');bar.className='srt';
+   bar.innerHTML=`<select class="sk"><option value="time">日時順</option><option value="name">名前順</option><option value="size">サイズ順</option></select><button class="sd"></button>`;
+   const sk=bar.querySelector('.sk'),sd=bar.querySelector('.sd');
+   sk.value=so.k;sd.textContent=so.k=='name'?(so.d>0?'五十音順':'五十音の逆順'):so.k=='size'?(so.d<0?'大きい順':'小さい順'):(so.d<0?'新しい順':'古い順');
+   sk.onchange=()=>{cfg.searchSort={k:sk.value,d:sk.value=='name'?1:-1};save();draw()};
+   sd.onclick=()=>{cfg.searchSort={...so,d:-so.d};save();draw()};
+   w.append(bar);
+   const its=[...items];
+   its.sort((a,b)=>so.k=='name'?base(a.p).localeCompare(base(b.p),'ja')||a.p.localeCompare(b.p):so.k=='size'?(a.s||0)-(b.s||0):(a.t||0)-(b.t||0));
+   if(so.d<0)its.reverse();
    w.append(grid(its,i=>view(its,i,false)))}
   q('.sc').replaceChildren(w.children.length?w:Object.assign(document.createElement('p'),{className:'msg',textContent:'見つかりません'}))};
  q('.q').focus()}
