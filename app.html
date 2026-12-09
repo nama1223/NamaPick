@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
-<meta name="apk-ver" content="2">
-<meta name="app-build" content="19">
+<meta name="apk-ver" content="3">
+<meta name="app-build" content="20">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -35,6 +35,12 @@ input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l
 .trk{position:absolute;inset:0}
 .sl{position:absolute;top:8px;bottom:8px;display:flex;align-items:center;justify-content:center}
 .sl img{max-width:100%;max-height:100%;border-radius:8px;pointer-events:none}
+.sl video{max-width:100%;max-height:100%;border-radius:8px;pointer-events:none}
+.vb{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:600;z-index:2}
+.vp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:52px;color:rgba(255,255,255,.92);text-shadow:0 2px 10px rgba(0,0,0,.65);pointer-events:none}
+.vui{position:absolute;left:0;right:0;bottom:10px;display:flex;align-items:center;gap:6px;padding:0 10px;z-index:3}
+.vui button{background:rgba(0,0,0,.62);color:#fff;border:0;border-radius:16px;padding:7px 12px;font-size:13px}
+.vui input{flex:1;accent-color:var(--ac)}
 .dst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .dst button{padding:11px 2px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dst .e{color:var(--dim);border-style:dashed}
@@ -154,10 +160,11 @@ const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)retur
  P.thumb(isVid?{p,s:256}:{p,s:256,sq:true}).then(r=>set(r.p||p),()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
  items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.onclick=()=>open(i);
-  const m=cfg.marks[it.p];if(m)d.innerHTML=`<b class="hb">${esc(cfg.hold[m-1])}</b>`;g.append(d);obs.observe(d)});return g}
+  let h='';const m=cfg.marks[it.p];if(m)h+=`<b class="hb">${esc(cfg.hold[m-1])}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});return g}
 
 /* 最新 */
 const RS={items:[],next:0,end:false,busy:0,mode:'d'},CN={d:4,m:7,y:14};
+const fmtD=ms=>{if(!ms)return'0:00';const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const dkey=(t,m)=>{const d=new Date(t),y=d.getFullYear(),py=y==new Date().getFullYear()?'':y+'年';
  return m=='y'?y+'年':m=='m'?`${y}年${d.getMonth()+1}月`:`${py}${d.getMonth()+1}月${d.getDate()}日`};
 const sob=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))more()},{rootMargin:'1500px'});
@@ -183,7 +190,7 @@ function drawRecent(){if(curTab!='recent')return;
  RS.items.forEach((it,i)=>{const k=dkey(it.t,m);
   if(k!=key){key=k;const h=document.createElement('div');h.className='dh';h.textContent=k;g=document.createElement('div');g.className='grid c'+CN[m];w.append(h,g)}
   const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.dataset.i=i;if(SEL.set.has(it.p))d.classList.add('on');
-  const mk=cfg.marks[it.p];if(mk)d.innerHTML=`<b class="hb">${esc(cfg.hold[mk-1])}</b>`;g.append(d);obs.observe(d)});
+  let h='';const mk=cfg.marks[it.p];if(mk)h+=`<b class="hb">${esc(cfg.hold[mk-1])}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});
  if(!RS.end){const e=document.createElement('div');e.className='msg';e.textContent='読み込み中…';w.append(e);sob.observe(e)}
  B.replaceChildren(w);B.scrollTop=st}
 function setMode(m,i){
@@ -306,14 +313,28 @@ function view(list,idx,sorting,onClose){
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
  let disarmDel=()=>{};
  const render=()=>{disarmDel();
+  trk.querySelectorAll('video').forEach(v=>{try{v.pause()}catch(e){}});
   trk.style.transition='none';trk.style.transform='';trk.replaceChildren();
   q('.ti').textContent=list.length?`${cur+1} / ${list.length}　${base(list[cur].p)}`:'';
   if(!list.length){trk.innerHTML='<p class="msg">画像はありません</p>';return}
   const[w,sw,X]=geo();
   for(let k=-2;k<=2;k++){const it=list[cur+k];if(!it)continue;
    const s=document.createElement('div');s.className='sl';s.dataset.k=k;s.style.cssText=`width:${sw}px;left:${w/2-sw/2+k*X}px;transform:scale(${k?R:1})`;
-   s.innerHTML=`<img src="${U(it.p)}" draggable="false">`+(cfg.marks[it.p]?`<b class="hb">${esc(cfg.hold[cfg.marks[it.p]-1])}</b>`:'');
-   trk.append(s)}};
+   s.innerHTML=(it.v?`<video src="${U(it.p)}" playsinline preload="metadata"></video>`+(k==0?`<div class="vp">▶</div><div class="vui"><button data-v="-10">«10秒</button><button data-v="play">▶</button><button data-v="10">10秒»</button><input class="vs" type="range" min="0" max="1000" value="0"><button data-v="fs">⛶</button></div>`:''):`<img src="${U(it.p)}" draggable="false">`)+(cfg.marks[it.p]?`<b class="hb">${esc(cfg.hold[cfg.marks[it.p]-1])}</b>`:'');
+   trk.append(s)}
+  const vid=trk.querySelector('[data-k="0"] video');
+  if(vid){const ui=trk.querySelector('.vui'),vp=trk.querySelector('.vp'),pb=ui.querySelector('[data-v="play"]'),vs=ui.querySelector('.vs');
+   const sync=()=>{pb.textContent=vid.paused?'▶':'❚❚';vp.style.display=vid.paused?'flex':'none';if(vid.duration)vs.value=Math.round(vid.currentTime/vid.duration*1000)};
+   vid.addEventListener('timeupdate',sync);vid.addEventListener('play',sync);vid.addEventListener('pause',sync);vid.addEventListener('loadedmetadata',sync);
+   ui.addEventListener('pointerdown',e=>e.stopPropagation());ui.addEventListener('pointermove',e=>e.stopPropagation());ui.addEventListener('pointerup',e=>e.stopPropagation());
+   ui.querySelector('[data-v="-10"]').onclick=()=>{vid.currentTime=Math.max(0,vid.currentTime-10);sync()};
+   ui.querySelector('[data-v="10"]').onclick=()=>{vid.currentTime=Math.min(vid.duration||1e12,vid.currentTime+10);sync()};
+   pb.onclick=()=>{vid.paused?vid.play():vid.pause()};
+   vs.oninput=()=>{if(vid.duration)vid.currentTime=vid.duration*vs.value/1000};
+   ui.querySelector('[data-v="fs"]').onclick=()=>{const sl=trk.querySelector('[data-k="0"]');
+    if(document.fullscreenElement)document.exitFullscreen();
+    else if(sl.requestFullscreen)sl.requestFullscreen().then(()=>{if(vid.videoWidth>vid.videoHeight&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}).catch(()=>{})};
+   sync()}};
  const fs=()=>zoom(list,cur,i=>{cur=i;render()});
  q('.bk').onclick=back;
 
@@ -334,7 +355,7 @@ function view(list,idx,sorting,onClose){
   if(Math.abs(dx)<8&&Math.abs(dy)>=8){const th=q('.thint');if(th)th.hidden=true;dy=0;render();return}
   if(Math.abs(dx)<8){trk.style.transform='';if(!list.length)return;
    const r=car.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,k=Math.abs(rx)<geo()[1]/2?0:Math.sign(rx);
-   if(k==0)fs();else if(cur+k>=0&&cur+k<list.length){cur+=k;render()}return}
+   if(k==0){const it2=list[cur];if(it2&&it2.v){const vv=trk.querySelector('[data-k="0"] video');if(vv)vv.paused?vv.play():vv.pause()}else fs()}else if(cur+k>=0&&cur+k<list.length){cur+=k;render()}return}
   const d=dx<-50&&cur<list.length-1?1:dx>50&&cur>0?-1:0;
   trk.style.transition='transform .18s';trk.style.transform=`translateX(${-d*step()}px)`;tr('transform .18s');scl(d?1:0,d||1);
   setTimeout(()=>{cur+=d;render()},180)};
@@ -353,25 +374,25 @@ function view(list,idx,sorting,onClose){
    const tick=()=>{const r=delUntil-Date.now();if(r<=0)return disarmDel();
     dov.querySelector('.dc').textContent='あと '+Math.ceil(r/1000)+' 秒';
     dov.querySelector('.db i').style.width=(r/30)+'%'};tick();delTimer=setInterval(tick,100)};
-  const rot=async()=>{const it=cu();toast('回転中…');try{await P.rotate({p:it.p,deg:90});ver[it.p]=Date.now();render()}catch(e){er(e)}};
+  const rot=async()=>{const it=cu();if(it.v)return toast('動画では使えません');toast('回転中…');try{await P.rotate({p:it.p,deg:90});ver[it.p]=Date.now();render()}catch(e){er(e)}};
   const ren=()=>{const it=cu(),o=base(it.p);ask('名前を変更',o,n=>{if(!n||n==o)return;
    const nn=/\.[A-Za-z0-9]+$/.test(n)?n:n+o.slice(o.lastIndexOf('.'));
    P.move({src:it.p,dir:it.p.slice(0,it.p.lastIndexOf('/')),name:nn}).then(r=>{
     if(cfg.marks[it.p]){cfg.marks[r.p]=cfg.marks[it.p];delete cfg.marks[it.p];save()}it.p=r.p;render()},er)})};
   const act={
    share:()=>cu()&&P.share({p:cu().p}).catch(er),
-   print:()=>cu()&&P.print({p:cu().p}).catch(er),
+   print:()=>{const it=cu();if(it&&it.v)return toast('動画では使えません');it&&P.print({p:it.p}).catch(er)},
    del:async()=>{const it=cu();if(!it||delBusy)return;
     if(Date.now()>delUntil){armDel();return}
     delBusy=1;disarmDel();
     try{await P.move({src:it.p,dir:(vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',nomedia:true});
      list.splice(cur,1);if(cur>=list.length)cur=list.length-1;render()}catch(e){er(e)}delBusy=0},
-   info:()=>{const it=cu();if(!it)return;const im=trk.querySelector('[data-k="0"] img'),
+   info:()=>{const it=cu();if(!it)return;const im=trk.querySelector('[data-k="0"] img')||trk.querySelector('[data-k="0"] video'),
     sz=it.s>1048576?(it.s/1048576).toFixed(1)+' MB':Math.round(it.s/1024)+' KB',
     row=(a,b)=>`<tr><td>${a}</td><td>${esc(b)}</td></tr>`;
-    sheet('ファイル情報',`<table>${row('名前',base(it.p))}${row('場所',it.p.slice(0,it.p.lastIndexOf('/')))}${row('サイズ',sz)}${row('更新日時',new Date(it.t).toLocaleString('ja-JP'))}${row('解像度',im?im.naturalWidth+' × '+im.naturalHeight:'-')}</table>`,[['閉じる']])},
+    sheet('ファイル情報',`<table>${row('名前',base(it.p))}${row('場所',it.p.slice(0,it.p.lastIndexOf('/')))}${row('サイズ',sz)}${row('更新日時',new Date(it.t).toLocaleString('ja-JP'))}${row('解像度',im?(im.naturalWidth||im.videoWidth)+' × '+(im.naturalHeight||im.videoHeight):'-')}${it.v?row('長さ',fmtD(it.d)):''}</table>`,[['閉じる']])},
    edit:()=>cu()&&sheet('編集','',[['90°回転',rot],['名前を変更',ren],['編集アプリで開く',()=>P.share({p:cu().p,edit:true}).catch(er)],['閉じる']]),
-   qr:async()=>{const it=cu();if(!it)return;const w=toast('読み取り中…',30000,1);let r;
+   qr:async()=>{const it=cu();if(!it)return;if(it.v)return toast('動画では使えません');const w=toast('読み取り中…',30000,1);let r;
     try{r=(await P.qr({p:it.p})).items}catch(e){w.remove();return er(e,1)}
     w.remove();if(!r.length)return toast('QRコードが見つかりませんでした',2000,1);
     const t=r.join('\n'),u=/^https?:\/\//.test(r[0])?r[0]:null;
@@ -522,9 +543,9 @@ async function dh(p){if(HC[p])return HC[p];
    const c=document.createElement('canvas');c.width=9;c.height=8;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(m,0,0,9,8);
    const d=x.getImageData(0,0,9,8).data,g=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11,h=[];
    for(let r=0;r<8;r++)for(let k=0;k<8;k++)h.push(g(r*9+k)>g(r*9+k+1)?1:0);ok(h)};im.src=U(t)})}
-async function similar(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast('先に画像を選択してください');
+async function similar(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast('先に画像を選択してください');if(it.v)return toast('動画は対象外です');
  const sm=SEL.sim;if(sm&&sm.ref==it.p&&sm.added.some(p=>SEL.set.has(p))){sm.added.forEach(p=>SEL.set.delete(p));SEL.sim=null;refreshSel();return toast('似た画像の選択を解除しました',2000)}
- const day=dkey(it.t,'d'),cand=RS.items.filter(x=>dkey(x.t,'d')==day),w=toast('似た画像を探しています…',60000),b=await dh(it.p);
+ const day=dkey(it.t,'d'),cand=RS.items.filter(x=>!x.v&&dkey(x.t,'d')==day),w=toast('似た画像を探しています…',60000),b=await dh(it.p);
  if(!b){w.remove();return toast('解析できませんでした',2000)}
  const add=[];for(let i=0;i<cand.length;i+=8)await Promise.all(cand.slice(i,i+8).map(async x=>{const h=await dh(x.p);
   if(h&&!SEL.set.has(x.p)&&h.reduce((a,v,k)=>a+(v!=b[k]),0)<=(cfg.sim??18)){SEL.set.add(x.p);add.push(x.p)}}));
