@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NamaPick</string>
+    <string name="title_activity_main">NamaPick</string>
+    <string name="package_name">com.nama1223.namapick</string>
+    <string name="custom_url_scheme">com.nama1223.namapick</string>
+</resources>
