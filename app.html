@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="14">
+<meta name="app-build" content="15">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -294,9 +294,11 @@ function openList(t,load){
 
 /* ビューア兼 整頓画面（sorting=true で仕分けボタン表示） */
 function view(list,idx,sorting,onClose){
- let cur=Math.max(0,Math.min(idx,list.length-1)),x0=null,dx=0,y0=null,dy=0,swipeTrash=null;const undo=[];
+ let cur=Math.max(0,Math.min(idx,list.length-1)),x0=null,dx=0,y0=null,dy=0,swipeGo=null;const undo=[];
+ const swDest=dr=>dr>0?(cfg.swipeDown??'t'):(cfg.swipeUp??'');
+ const swLabel=v=>v=='t'?'ゴミ箱へ移動':v[0]=='h'?`🔖${cfg.hold[+v[1]-1]}を付ける`:`「${cfg.slots[+v.slice(1)]?.n||'仕分け先'}」へ移動`;
  const el=document.createElement('div');
- el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden>⬇ 離すとゴミ箱へ移動</div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
+ el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
  let vCleanup=null;
  layer(el,()=>{vCleanup&&vCleanup();onClose&&onClose()});
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
@@ -317,11 +319,14 @@ function view(list,idx,sorting,onClose){
  const tr=v=>{for(const s of trk.children)s.style.transition=v},scl=(t,dir)=>{for(const s of trk.children){const k=+s.dataset.k;s.style.transform=`scale(${k==0?1-(1-R)*t:k==dir?R+(1-R)*t:R})`}};
  car.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;dy=0;car.setPointerCapture(e.pointerId);trk.style.transition='none';tr('none')};
  car.onpointermove=e=>{if(x0!=null){dx=e.clientX-x0;dy=e.clientY-y0;
-   if(sorting&&dy>30&&dy>Math.abs(dx)){trk.style.transform=`translateY(${dy*0.5}px)`;const th=q('.thint');if(th)th.hidden=dy<60;return}
+   const vd=Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)?Math.sign(dy):0,v=vd?swDest(vd):'';
+   if(sorting&&vd&&v){trk.style.transform=`translateY(${dy*0.5}px)`;const th=q('.thint');
+    if(th){th.hidden=Math.abs(dy)<60;if(!th.hidden)th.textContent=(vd>0?'⬇ 離すと':'⬆ 離すと')+swLabel(v)}return}
    trk.style.transform=`translateX(${dx}px)`;const dr=dx<0?1:-1;scl(list[cur+dr]?Math.min(1,Math.abs(dx)/step()):0,dr)}};
  car.onpointerup=e=>{if(x0==null)return;x0=null;
-  if(sorting&&dy>80&&dy>Math.abs(dx)*1.2){const th=q('.thint');if(th)th.hidden=true;trk.style.transform='';dy=0;
-   const it=list[cur];if(it&&swipeTrash)swipeTrash(it);return}
+  const vd=Math.abs(dy)>80&&Math.abs(dy)>Math.abs(dx)*1.2?Math.sign(dy):0,v=vd?swDest(vd):'';
+  if(sorting&&vd&&v){const th=q('.thint');if(th)th.hidden=true;trk.style.transform='';dy=0;
+   if(swipeGo)swipeGo(v);return}
   if(Math.abs(dx)<8&&Math.abs(dy)>=8){trk.style.transform='';const th=q('.thint');if(th)th.hidden=true;dy=0;return}
   if(Math.abs(dx)<8){trk.style.transform='';if(!list.length)return;
    const r=car.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,k=Math.abs(rx)<geo()[1]/2?0:Math.sign(rx);
@@ -380,7 +385,10 @@ function view(list,idx,sorting,onClose){
    const dx=t.left+t.width/2-r.left-r.width/2,dy=t.top+t.height/2-r.top-r.height/2;
    requestAnimationFrame(()=>requestAnimationFrame(()=>{g.style.transform=`translate(${dx}px,${dy}px) scale(.05)`;g.style.opacity='0'}));
    setTimeout(()=>g.remove(),350)};
-  swipeTrash=it=>mv((vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',null,{nomedia:true});
+  swipeGo=v=>{const it=list[cur];if(!it)return;
+   if(v=='t')mv((vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',null,{nomedia:true});
+   else if(v[0]=='h')hold(+v[1],null);
+   else if(v[0]=='s'){const s=cfg.slots[+v.slice(1)];if(s&&s.p)mv(s.p,null)}};
   const mv=async(dir,b,extra)=>{const it=list[cur];if(!it||busy)return;busy=1;
    try{const r=await P.move({src:it.p,dir,...extra}),i=list.indexOf(it);undo.push({it,from:it.p,to:r.p,i});delete cfg.marks[it.p];save();
     fly(b);list.splice(i,1);if(i<cur)cur--;if(cur>=list.length)cur=list.length-1;render()}
@@ -476,6 +484,13 @@ function pickMulti(done){
    d.onclick=()=>{path=p;draw()};rows.push(d)});
   ls.replaceChildren(...rows)}
  draw()}
+function destLabel(v){return !v?'なし':v=='t'?'🗑 ゴミ箱':v[0]=='h'?'🔖'+cfg.hold[+v[1]-1]:mk(cfg.slots[+v.slice(1)].p)+esc(cfg.slots[+v.slice(1)].n)}
+function pickDest(cur,done){const el=document.createElement('div');el.className='shd';
+ const opts=[['','なし'],['t','🗑 ゴミ箱'],...[1,2,3].map(n=>['h'+n,'🔖'+cfg.hold[n-1]]),
+  ...cfg.slots.map((s,i)=>s.p?['s'+i,mk(s.p)+esc(s.n)]:null).filter(Boolean)];
+ el.innerHTML=`<div class="sh"><b>スワイプの行き先</b><div class="sb">${opts.map(([v,l])=>`<button data-v="${v}" style="display:block;width:100%;text-align:left;margin:4px 0;padding:12px">${v==cur?'✓ ':''}${l}</button>`).join('')}</div><div class="sbt"><button class="cn">キャンセル</button></div></div>`;
+ layer(el);el.querySelector('.cn').onclick=()=>back();
+ el.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{done(b.dataset.v);back()})}
 function addSlotsBulk(paths){
  const have=new Set(cfg.slots.map(s=>s.p).filter(Boolean));let added=0,skip=0;
  for(const p of paths){if(have.has(p)){skip++;continue}
@@ -577,7 +592,7 @@ function settings(){
  const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="名前"><small>${s.p?mk(s.p)+esc(rel(s.p)):'未設定'}</small></div><button data-e="${i}">変更</button>${s.p?`<button data-c="${i}">空</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button></div>`;
  const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">仕分け</button><button data-st="other" class="${setTab=='other'?'on':''}">その他</button></div></div>`;
  if(setTab=='sort'){
-  B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button><button data-addm="1">フォルダをまとめて追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
+  B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button><button data-addm="1">フォルダをまとめて追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><div class="row"><b>スワイプの行き先（整頓中）</b></div><div class="row"><div><b>上スワイプ</b></div><button data-swu="1">${destLabel(cfg.swipeUp??'')}</button></div><div class="row"><div><b>下スワイプ</b></div><button data-swd="1">${destLabel(cfg.swipeDown??'t')}</button></div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
  }else{
   const thm=Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${t.ac}"></span>${t.n}</button>`).join('');
   B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><div>追加の更新用URL（任意・最優先で確認）<input data-up="1" value="${esc(cfg.upd||'')}" placeholder="https://…/app.html"></div></div><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
@@ -591,6 +606,8 @@ function settings(){
   if(d.add){cfg.slots.push({n:'',p:''});save();settings()}
   if(d.addm)pickMulti(ps=>{const r=addSlotsBulk(ps);settings();
    toast(r.added?`${r.added}件を登録しました`+(r.skip?`（登録済みの${r.skip}件は除きました）`:''):'選んだフォルダは全部登録済みでした',2500)});
+  if(d.swu)pickDest(cfg.swipeUp??'',v=>{cfg.swipeUp=v;save();settings()});
+  if(d.swd)pickDest(cfg.swipeDown??'t',v=>{cfg.swipeDown=v;save();settings()});
   if(d.tr)emptyTrash();
   if(d.chk)checkUpd(1);
   if(d.rst){cfg.updOff=true;save();delete localStorage.nm_upd;location.replace('index.html')}
