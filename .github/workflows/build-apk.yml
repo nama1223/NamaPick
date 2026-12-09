@@ -32,6 +32,10 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           echo "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+      - name: Verify keystore
+        run: |
+          wc -c "$HOME/.android/debug.keystore"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep SHA256
       - name: Install Capacitor
         run: npm install
       - name: Sync web assets
