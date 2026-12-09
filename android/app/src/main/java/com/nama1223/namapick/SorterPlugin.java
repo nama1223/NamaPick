@@ -23,7 +23,9 @@ import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.multi.qrcode.QRCodeMultiReader;
 import java.util.EnumMap;
+import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import androidx.core.content.FileProvider;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -424,6 +426,7 @@ public class SorterPlugin extends Plugin {
       c.reject("このアプリからのインストール許可が必要です。設定画面で許可してから再試行してください");
       return;
     }
+
     String url = c.getString("url");
     String sha = c.getString("sha");
     pool.execute(() -> {
@@ -459,6 +462,19 @@ public class SorterPlugin extends Plugin {
         c.reject(String.valueOf(e));
       }
     });
+  }
+
+  @PluginMethod
+  public void setOrient(PluginCall c) {
+    String m = c.getString("mode", "");
+    Activity a = getActivity();
+    if (a != null) {
+      int o = "landscape".equals(m) ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+          : "portrait".equals(m) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+          : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+      a.runOnUiThread(() -> a.setRequestedOrientation(o));
+    }
+    c.resolve();
   }
 
   /** アプリを終了する */

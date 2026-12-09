@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
-<meta name="apk-ver" content="3">
-<meta name="app-build" content="21">
+<meta name="apk-ver" content="4">
+<meta name="app-build" content="23">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -29,6 +29,8 @@ input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l
 .row i{font-style:normal;color:var(--dim)}
 .sd{width:18px;height:18px;vertical-align:-3px;margin-right:5px}
 .msg{padding:40px 24px;text-align:center;color:var(--dim)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--ln);border-top-color:var(--ac);border-radius:50%;animation:spn .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spn{to{transform:rotate(360deg)}}
 .lay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .ls,.sc{flex:1;overflow:auto;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .car{flex:1;position:relative;overflow:hidden;touch-action:none}
@@ -314,7 +316,9 @@ function view(list,idx,sorting,onClose){
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
  let vCleanup=null,curVid=null,curVsk=null,seekDrag=null;
  const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
- layer(el,()=>{vCleanup&&vCleanup();onClose&&onClose()});
+ const fsReset=()=>{if(!document.fullscreenElement&&P.setOrient)P.setOrient({mode:''}).catch(()=>{})};
+ document.addEventListener('fullscreenchange',fsReset);
+ layer(el,()=>{vCleanup&&vCleanup();document.removeEventListener('fullscreenchange',fsReset);if(P.setOrient)P.setOrient({mode:''}).catch(()=>{});onClose&&onClose()});
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
  let disarmDel=()=>{};
  const render=()=>{disarmDel();
@@ -342,7 +346,7 @@ function view(list,idx,sorting,onClose){
    vs.oninput=()=>{if(vid.duration)vid.currentTime=vid.duration*vs.value/1000};
    ui.querySelector('[data-v="fs"]').onclick=()=>{const sl=trk.querySelector('[data-k="0"]');
     if(document.fullscreenElement)document.exitFullscreen();
-    else if(sl.requestFullscreen)sl.requestFullscreen().then(()=>{if(vid.videoWidth>vid.videoHeight&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}).catch(()=>{})};
+    else if(sl.requestFullscreen)sl.requestFullscreen().then(()=>{if(vid.videoWidth>vid.videoHeight){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});if(P.setOrient)P.setOrient({mode:'landscape'}).catch(()=>{})}}).catch(()=>{})};
    sync()}};
  const fs=()=>zoom(list,cur,i=>{cur=i;render()});
  q('.bk').onclick=back;
@@ -601,13 +605,15 @@ function sheet(t,body,btns){const el=document.createElement('div');el.className=
 
 /* ファイル名検索 */
 function search(){
- const el=document.createElement('div');let tm;
+ const el=document.createElement('div');let tm,sq=0;
  el.innerHTML='<div class="hd"><button class="bk">‹</button><input class="q" placeholder="ファイル名で検索"></div><div class="sc"></div>';layer(el);
  const q=s=>el.querySelector(s);q('.bk').onclick=back;
  q('.q').oninput=e=>{clearTimeout(tm);tm=setTimeout(async()=>{const v=e.target.value.trim();
   if(!v)return q('.sc').replaceChildren();
+  const my=++sq,ld=document.createElement('p');ld.className='msg';ld.innerHTML='<span class="spin"></span>検索中…';q('.sc').replaceChildren(ld);
   const items=(await P.search({q:v})).items,ql=v.toLowerCase();
   const fh=(await dirList()).filter(f=>base(f.p).toLowerCase().includes(ql)||rel(f.p).toLowerCase().includes(ql));
+  if(my!=sq)return;
   const w=document.createElement('div');
   if(fh.length){const hd=document.createElement('div');hd.className='dh';hd.textContent='フォルダ';w.append(hd);
    fh.forEach(f=>{const d=document.createElement('div');d.className='row';
