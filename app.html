@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="25">
+<meta name="app-build" content="26">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -636,8 +636,8 @@ function search(){
    const hd2=document.createElement('div');hd2.className='dh';hd2.textContent='ファイル';w.append(hd2)}
   if(items.length){const so=cfg.searchSort||{k:'time',d:-1};
    const bar=document.createElement('div');bar.className='srt';
-   bar.innerHTML=`<select class="sk"><option value="time">日時順</option><option value="name">名前順</option><option value="size">サイズ順</option></select><button class="sd"></button>`;
-   const sk=bar.querySelector('.sk'),sd=bar.querySelector('.sd');
+   bar.innerHTML=`<select class="sk"><option value="time">日時順</option><option value="name">名前順</option><option value="size">サイズ順</option></select><button class="ld"></button>`;
+   const sk=bar.querySelector('.sk'),sd=bar.querySelector('.ld');
    sk.value=so.k;sd.textContent=so.k=='name'?(so.d>0?'五十音順':'五十音の逆順'):so.k=='size'?(so.d<0?'大きい順':'小さい順'):(so.d<0?'新しい順':'古い順');
    sk.onchange=()=>{cfg.searchSort={k:sk.value,d:sk.value=='name'?1:-1};save();draw()};
    sd.onclick=()=>{cfg.searchSort={...so,d:-so.d};save();draw()};
