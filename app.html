@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
-<meta name="apk-ver" content="1">
-<meta name="app-build" content="17">
+<meta name="apk-ver" content="2">
+<meta name="app-build" content="18">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -150,9 +150,9 @@ function show(t){if(SEL.on)setSel(false);curTab=t;document.querySelectorAll('#ta
 const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;obs.unobserve(e.target);
  const el=e.target,p=el.dataset.p,set=x=>el.style.backgroundImage=`url("${U(x)}")`;
  P.thumb({p,s:256}).then(r=>{const t=r.p||p;set(t);
-  /* 縦長画像は256pxでは横幅が数十pxしか残らず潰れるので、大きいサムネイルを取り直す（縦長だけ・表示速度への影響を限定） */
+  /* 縦長画像は256pxでは横幅が数十pxしか残らず潰れるので、ネイティブ側で中央の正方形に切り抜いたサムネイルを取り直す（apk-ver 2〜） */
   const im=new Image();im.onload=()=>{if(!el.isConnected||!im.naturalWidth)return;const ra=im.naturalHeight/im.naturalWidth;
-   if(ra>=2.5)P.thumb({p,s:ra>=5?2048:1024}).then(r2=>{if(el.isConnected&&r2.p)set(r2.p)}).catch(()=>{})};
+   if(ra>=2.5)P.thumb({p,s:256,sq:1}).then(r2=>{if(el.isConnected&&r2.p)set(r2.p)}).catch(()=>{})};
   im.src=U(t)},()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
  items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.onclick=()=>open(i);
@@ -204,7 +204,7 @@ $('#hs').onclick=()=>search();$('#hn').onclick=()=>mkFolder();
 $('#zb').onclick=e=>{const m=e.target.dataset.m;m&&setMode(m)};
 const DIR={mt:{},open:new Set(),list:null,at:0};
 async function dirList(){if(DIR.list&&Date.now()-DIR.at<30000)return DIR.list;
- const r=await P.folders();DIR.list=r.items;DIR.at=Date.now();return r.items}
+ const r=await P.folders();DIR.list=r.items;DIR.at=Date.now();r.items.forEach(f=>{if(f.mt)DIR.mt[f.p]=f.mt});return r.items}
 async function dirMtime(p){if(DIR.mt[p]!=null)return DIR.mt[p];
  const items=(await P.imgs({p})).items;let m=0;items.forEach(i=>{if(i.t>m)m=i.t});return DIR.mt[p]=m}
 const dirDate=m=>{if(!m)return'';const d=new Date(m);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
