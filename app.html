@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="16">
+<meta name="app-build" content="17">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -149,7 +149,11 @@ function show(t){if(SEL.on)setSel(false);curTab=t;document.querySelectorAll('#ta
 /* サムネイル付きグリッド */
 const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;obs.unobserve(e.target);
  const el=e.target,p=el.dataset.p,set=x=>el.style.backgroundImage=`url("${U(x)}")`;
- P.thumb({p,s:256}).then(r=>set(r.p||p),()=>set(p))}),{rootMargin:'400px'});
+ P.thumb({p,s:256}).then(r=>{const t=r.p||p;set(t);
+  /* 縦長画像は256pxでは横幅が数十pxしか残らず潰れるので、大きいサムネイルを取り直す（縦長だけ・表示速度への影響を限定） */
+  const im=new Image();im.onload=()=>{if(!el.isConnected||!im.naturalWidth)return;const ra=im.naturalHeight/im.naturalWidth;
+   if(ra>=2.5)P.thumb({p,s:ra>=5?2048:1024}).then(r2=>{if(el.isConnected&&r2.p)set(r2.p)}).catch(()=>{})};
+  im.src=U(t)},()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
  items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.onclick=()=>open(i);
   const m=cfg.marks[it.p];if(m)d.innerHTML=`<b class="hb">${esc(cfg.hold[m-1])}</b>`;g.append(d);obs.observe(d)});return g}
@@ -320,14 +324,16 @@ function view(list,idx,sorting,onClose){
  car.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;dy=0;car.setPointerCapture(e.pointerId);trk.style.transition='none';tr('none')};
  car.onpointermove=e=>{if(x0!=null){dx=e.clientX-x0;dy=e.clientY-y0;
    const vd=Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)?Math.sign(dy):0,v=vd?swDest(vd):'';
-   if(sorting&&vd&&v){trk.style.transform=`translateY(${dy*0.5}px)`;const th=q('.thint');
-    if(th){th.hidden=Math.abs(dy)<60;if(!th.hidden)th.textContent=(vd>0?'⬇ 離すと':'⬆ 離すと')+swLabel(v)}return}
+   if(sorting&&vd&&v){const s0=trk.querySelector('[data-k="0"]');
+    if(s0){s0.style.transition='none';s0.style.transform=`translateY(${dy*0.5}px) scale(1)`}
+    const th=q('.thint');
+    if(th){th.hidden=Math.abs(dy)<80;if(!th.hidden)th.textContent=(vd>0?'⬇ 離すと':'⬆ 離すと')+swLabel(v)}return}
    trk.style.transform=`translateX(${dx}px)`;const dr=dx<0?1:-1;scl(list[cur+dr]?Math.min(1,Math.abs(dx)/step()):0,dr)}};
  car.onpointerup=e=>{if(x0==null)return;x0=null;
   const vd=Math.abs(dy)>80&&Math.abs(dy)>Math.abs(dx)*1.2?Math.sign(dy):0,v=vd?swDest(vd):'';
   if(sorting&&vd&&v){const th=q('.thint');if(th)th.hidden=true;trk.style.transform='';dy=0;
    if(swipeGo)swipeGo(v);return}
-  if(Math.abs(dx)<8&&Math.abs(dy)>=8){trk.style.transform='';const th=q('.thint');if(th)th.hidden=true;dy=0;return}
+  if(Math.abs(dx)<8&&Math.abs(dy)>=8){const th=q('.thint');if(th)th.hidden=true;dy=0;render();return}
   if(Math.abs(dx)<8){trk.style.transform='';if(!list.length)return;
    const r=car.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,k=Math.abs(rx)<geo()[1]/2?0:Math.sign(rx);
    if(k==0)fs();else if(cur+k>=0&&cur+k<list.length){cur+=k;render()}return}
@@ -386,9 +392,9 @@ function view(list,idx,sorting,onClose){
    requestAnimationFrame(()=>requestAnimationFrame(()=>{g.style.transform=`translate(${dx}px,${dy}px) scale(.05)`;g.style.opacity='0'}));
    setTimeout(()=>g.remove(),350)};
   swipeGo=v=>{const it=list[cur];if(!it)return;
-   if(v=='t')mv((vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',null,{nomedia:true});
-   else if(v[0]=='h')hold(+v[1],null);
-   else if(v[0]=='s'){const s=cfg.slots[+v.slice(1)];if(s&&s.p)mv(s.p,null)}};
+   if(v=='t')mv((vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',q('.dst .t'),{nomedia:true});
+   else if(v[0]=='h')hold(+v[1],q(`.dst [data-h="${v[1]}"]`));
+   else if(v[0]=='s'){const s=cfg.slots[+v.slice(1)];if(s&&s.p)mv(s.p,q(`.dst [data-i="${v.slice(1)}"]`))}};
   const mv=async(dir,b,extra)=>{const it=list[cur];if(!it||busy)return;busy=1;
    try{const r=await P.move({src:it.p,dir,...extra}),i=list.indexOf(it);undo.push({it,from:it.p,to:r.p,i});delete cfg.marks[it.p];save();
     fly(b);list.splice(i,1);if(i<cur)cur--;if(cur>=list.length)cur=list.length-1;render()}
@@ -589,20 +595,29 @@ function mkFolder(){pick(p=>ask('新しいフォルダ名','',async n=>{if(!n)re
 /* 設定 */
 let setTab='sort';
 function settings(){
- const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="名前"><small>${s.p?mk(s.p)+esc(rel(s.p)):'未設定'}</small></div><button data-e="${i}">変更</button>${s.p?`<button data-c="${i}">空</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button></div>`;
+ const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="名前"><small>${s.p?mk(s.p)+esc(rel(s.p)):'未設定'}</small></div><button data-e="${i}">変更</button>${s.p?`<button data-c="${i}">空</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button><button data-x="${i}">✕</button></div>`;
  const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">仕分け</button><button data-st="other" class="${setTab=='other'?'on':''}">その他</button></div></div>`;
  if(setTab=='sort'){
   B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button><button data-addm="1">フォルダをまとめて追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><div class="row"><b>スワイプの行き先（整頓中）</b></div><div class="row"><div><b>上スワイプ</b></div><button data-swu="1">${destLabel(cfg.swipeUp??'')}</button></div><div class="row"><div><b>下スワイプ</b></div><button data-swd="1">${destLabel(cfg.swipeDown??'t')}</button></div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
  }else{
   const thm=Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${t.ac}"></span>${t.n}</button>`).join('');
-  B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><div>追加の更新用URL（任意・最優先で確認）<input data-up="1" value="${esc(cfg.upd||'')}" placeholder="https://…/app.html"></div></div><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
+  B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=`ゴミ箱を空にする（${r.n}件）`})}
- B.oninput=e=>{const d=e.target.dataset;if(d.n!=null)cfg.slots[d.n].n=e.target.value;if(d.h!=null)cfg.hold[d.h]=e.target.value;if(d.k!=null)cfg.keep=e.target.checked;if(d.s!=null)cfg.sim=+e.target.value;if(d.up!=null)cfg.upd=e.target.value.trim();if(d.uo!=null)cfg.updOff=!e.target.checked;save()};
- B.onclick=e=>{const d=e.target.dataset;
+ B.oninput=e=>{const d=e.target.dataset;if(d.n!=null)cfg.slots[d.n].n=e.target.value;if(d.h!=null)cfg.hold[d.h]=e.target.value;if(d.k!=null)cfg.keep=e.target.checked;if(d.s!=null)cfg.sim=+e.target.value;if(d.uo!=null)cfg.updOff=!e.target.checked;save()};
+ B.onclick=async e=>{const d=e.target.dataset;
   if(d.st){setTab=d.st;settings();return}
   if(d.th){cfg.theme=d.th;save();applyTheme();settings();return}
   if(d.e!=null)editSlot(+d.e,settings);
   if(d.c!=null){cfg.slots[d.c]={n:'',p:''};save();settings()}
+  if(d.x!=null){const i=+d.x;
+   if(cfg.slots.length<=1)return toast('最後の1枠は消せません');
+   const s=cfg.slots[i];
+   if(!await confirmDlg(`仕分け先「${s.n||'（名前なし）'}」の枠を削除しますか？`,'削除'))return;
+   cfg.slots.splice(i,1);
+   const rm=v=>v&&v[0]=='s'?(+v.slice(1)==i?'':+v.slice(1)>i?'s'+(+v.slice(1)-1):v):v;
+   if(cfg.swipeUp!=null)cfg.swipeUp=rm(cfg.swipeUp);
+   if(cfg.swipeDown!=null)cfg.swipeDown=rm(cfg.swipeDown);
+   save();settings()}
   if(d.add){cfg.slots.push({n:'',p:''});save();settings()}
   if(d.addm)pickMulti(ps=>{const r=addSlotsBulk(ps);settings();
    toast(r.added?`${r.added}件を登録しました`+(r.skip?`（登録済みの${r.skip}件は除きました）`:''):'選んだフォルダは全部登録済みでした',2500)});
@@ -623,7 +638,7 @@ const UPD=['https://nama1223.github.io/NamaPick/app.html','https://nama1223.com/
 let lastChk=0;
 async function checkUpd(manual){if(cfg.updOff&&!manual)return;lastChk=Date.now();
  let t=null;
- for(const u of [cfg.upd,...UPD].filter(Boolean)){
+ for(const u of UPD){
   try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);
    const r=await fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store',signal:c.signal});
    const x=await r.text();clearTimeout(tm);if(r.ok&&x.includes('</html>')&&bldOf(x)){t=x;break}}catch(e){}}
