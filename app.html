@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="15">
+<meta name="app-build" content="16">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -620,7 +620,8 @@ async function emptyTrash(){const r=await P.trash({});if(!r.n)return toast('ゴ�
 /* 自動更新（起動時にオンラインなら新しいapp.htmlを取得。反映は次回起動時） */
 const bldOf=t=>+((t.match(/name="app-build" content="(\d+)"/)||[])[1])||0;
 const UPD=['https://nama1223.github.io/NamaPick/app.html','https://nama1223.com/NamaPick/app.html'];
-async function checkUpd(manual){if(cfg.updOff&&!manual)return;
+let lastChk=0;
+async function checkUpd(manual){if(cfg.updOff&&!manual)return;lastChk=Date.now();
  let t=null;
  for(const u of [cfg.upd,...UPD].filter(Boolean)){
   try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);
@@ -630,7 +631,7 @@ async function checkUpd(manual){if(cfg.updOff&&!manual)return;
  const now=bldOf(document.head.innerHTML);
  if(bldOf(t)<=now){manual&&toast('最新です（ビルド'+now+'）',2000);return}
  localStorage.nm_upd=t;
- if(manual&&await confirmDlg('更新を取得しました。今すぐ再読み込みしますか？','再読み込み'))return location.replace('index.html');
+ if(await confirmDlg(`更新（ビルド${bldOf(t)}）を取得しました。今すぐ再読み込みしますか？`,'再読み込み'))return location.replace('index.html');
  toast('更新を取得しました。次回起動時に反映されます',4000)}
 
 function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_seen||0;
@@ -640,7 +641,9 @@ function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_
 async function init(){localStorage.nm_try=0;
  if(!(await P.access()).ok){B.innerHTML='<div class="msg"><p>「すべてのファイルへのアクセス」を許可してください</p><button class="pri" id="ga">許可画面を開く</button></div>';$('#ga').onclick=()=>P.requestAccess();return}
  ready=true;vols=(await P.vols()).vols;show('recent');upNote();checkUpd()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ready)init()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;
+ if(!ready)init();
+ else if(Date.now()-lastChk>600000&&!document.querySelector('.lay'))checkUpd()});
 init();
 </script>
 </body>
