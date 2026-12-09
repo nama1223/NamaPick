@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NamaPick スプラッシュ修正（Android 12以降用） ver3 以降の再構築時に同梱する。
+  置き場所: android/app/src/main/res/values-v31/themes.xml （フォルダが無ければ作る）
+  ねらい: スプラッシュの背景とアイコンの下地を同色（#FFEBD6）にして白いプレートを消し、
+          アイコンを大きく出す。アイコン絵柄は透過地なので同色に溶ける。
+  注意: 起動テーマ名が AppTheme.NoActionBarLaunch でない場合は、style の name を
+        AndroidManifest の MainActivity の android:theme と同じ名前に直すこと。
+-->
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:windowSplashScreenBackground">#FFEBD6</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#FFEBD6</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

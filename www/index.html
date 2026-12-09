@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NamaPick</title>
+<style>html,body{margin:0;height:100%;background:#15181d}</style>
+<script>
+/* 起動ローダー。OWN_APK=このAPKのネイティブ側の版（Javaを変えて必要な版が上がったら+1）。
+   取得済みの更新版(localStorage.nm_upd)を使うのは、内蔵版よりビルドが新しく、必要なネイティブ版を満たし、起動に失敗し続けていない場合のみ。 */
+(async()=>{const OWN_APK=3,get=(t,k)=>+((t.match(new RegExp('name="'+k+'" content="(\\d+)"'))||[])[1])||0;
+ let u=localStorage.nm_upd;
+ try{if(u){const own=await (await fetch('app.html')).text();
+  if(get(own,'app-build')>=get(u,'app-build')||get(u,'apk-ver')>OWN_APK||(+localStorage.nm_try||0)>=3){delete localStorage.nm_upd;localStorage.nm_try=0;u=null}}}catch(e){u=null}
+ if(u){localStorage.nm_try=(+localStorage.nm_try||0)+1;document.open();document.write(u);document.close()}
+ else location.replace('app.html')})();
+</script>
+</head>
+<body></body>
+</html>

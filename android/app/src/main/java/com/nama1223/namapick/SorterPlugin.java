@@ -27,6 +27,7 @@ import android.content.Intent;
 import androidx.core.content.FileProvider;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.media.MediaMetadataRetriever;
 import android.media.MediaScannerConnection;
 import android.media.ThumbnailUtils;
 import android.net.Uri;
@@ -60,9 +61,62 @@ import java.util.concurrent.Executors;
 public class SorterPlugin extends Plugin {
   private final ExecutorService pool = Executors.newFixedThreadPool(3);
   private static final Uri IMG = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+  private static final Uri VID = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
 
   private static boolean isImg(String n) {
     return n.toLowerCase().matches(".*\\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$");
+  }
+
+  private static boolean isVid(String n) {
+    return n.toLowerCase().matches(".*\\.(mp4|mov|m4v|3gp|mkv|webm|avi)$");
+  }
+
+  private static boolean isMedia(String n) {
+    return isImg(n) || isVid(n);
+  }
+
+  private static final Map<String, Long> DURC = new HashMap<>();
+
+  /** 動画の長さ（ミリ秒）。取れなければ 0 */
+  private static long videoDur(File f) {
+    String k = f.getAbsolutePath() + "|" + f.lastModified();
+    Long v = DURC.get(k);
+    if (v != null) return v;
+    long d = 0;
+    MediaMetadataRetriever r = new MediaMetadataRetriever();
+    try {
+      r.setDataSource(f.getAbsolutePath());
+      String s = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+      if (s != null) d = Long.parseLong(s);
+    } catch (Exception e) {
+    } finally {
+      try { r.release(); } catch (Exception e) {}
+    }
+    DURC.put(k, d);
+    return d;
+  }
+
+  /** 動画のサムネイル（1秒付近のフレーム） */
+  private static Bitmap videoThumb(File f, int sz) {
+    MediaMetadataRetriever r = new MediaMetadataRetriever();
+    try {
+      r.setDataSource(f.getAbsolutePath());
+      Bitmap b = r.getFrameAtTime(1000000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+      if (b == null) b = r.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+      if (b == null) return null;
+      int w = b.getWidth(), h = b.getHeight();
+      double sc = Math.min(1.0, (double) sz / Math.max(w, h));
+      if (sc < 1.0) {
+        Bitmap s = Bitmap.createScaledBitmap(b, Math.max(1, (int) (w * sc)), Math.max(1, (int) (h * sc)), true);
+        if (s != b) b.recycle();
+        b = s;
+      }
+      return b;
+    } catch (Exception e) {
+      return null;
+    } finally {
+      try { r.release(); } catch (Exception e) {}
+    }
   }
 
   private static JSObject item(File f) {
@@ -70,6 +124,10 @@ public class SorterPlugin extends Plugin {
     o.put("p", f.getAbsolutePath());
     o.put("t", f.lastModified());
     o.put("s", f.length());
+    if (isVid(f.getName())) {
+      o.put("v", 1);
+      o.put("d", videoDur(f));
+    }
     return o;
   }
 
@@ -148,7 +206,7 @@ public class SorterPlugin extends Plugin {
     StorageManager sm = (StorageManager) getContext().getSystemService(Context.STORAGE_SERVICE);
     for (StorageVolume v : sm.getStorageVolumes()) {
       File d = v.getDirectory();
-      File[] fs = d == null ? null : new File(d, "SorterTrash").listFiles(f -> f.isFile() && isImg(f.getName()));
+      File[] fs = d == null ? null : new File(d, "SorterTrash").listFiles(f -> f.isFile() && isMedia(f.getName()));
       if (fs == null) continue;
       for (File f : fs) {
         if (!del || f.delete()) n++;
@@ -160,8 +218,10 @@ public class SorterPlugin extends Plugin {
   }
 
   private Uri uriOf(String p) {
-    try (Cursor q = getContext().getContentResolver().query(IMG, new String[] {"_id"}, "_data=?", new String[] {p}, null)) {
-      if (q != null && q.moveToFirst()) return ContentUris.withAppendedId(IMG, q.getLong(0));
+    for (Uri u : new Uri[] {IMG, VID}) {
+      try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_id"}, "_data=?", new String[] {p}, null)) {
+        if (q != null && q.moveToFirst()) return ContentUris.withAppendedId(u, q.getLong(0));
+      }
     }
     return null;
   }
@@ -218,11 +278,12 @@ public class SorterPlugin extends Plugin {
         return;
       }
       boolean edit = c.getBoolean("edit", false);
+      String mime = isVid(c.getString("p")) ? "video/*" : "image/*";
       Intent i = new Intent(edit ? Intent.ACTION_EDIT : Intent.ACTION_SEND);
       if (edit) {
-        i.setDataAndType(u, "image/*");
+        i.setDataAndType(u, mime);
       } else {
-        i.setType("image/*");
+        i.setType(mime);
         i.putExtra(Intent.EXTRA_STREAM, u);
       }
       int fl = Intent.FLAG_GRANT_READ_URI_PERMISSION | (edit ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
@@ -410,7 +471,7 @@ public class SorterPlugin extends Plugin {
   /** フォルダ直下の画像（新しい順） */
   @PluginMethod
   public void imgs(PluginCall c) {
-    done(c, "items", sorted(new File(c.getString("p")).listFiles(f -> f.isFile() && isImg(f.getName()))));
+    done(c, "items", sorted(new File(c.getString("p")).listFiles(f -> f.isFile() && isMedia(f.getName()))));
   }
 
   /** 指定パスのうち実在するものを新しい順で返す（保留用） */
@@ -429,18 +490,25 @@ public class SorterPlugin extends Plugin {
     }
   }
 
-  /** 全ストレージの最新画像 */
+  /** 全ストレージの最新画像・動画 */
   @PluginMethod
   public void recent(PluginCall c) {
-    JSArray a = new JSArray();
-    int n = c.getInt("n", 400), pos = c.getInt("o", 0);
-    try (Cursor q = getContext().getContentResolver().query(IMG, new String[] {"_data"}, null, null, "date_modified DESC")) {
-      if (q != null && pos > 0) q.moveToPosition(pos - 1);
-      while (q != null && q.moveToNext() && a.length() < n) {
-        pos = q.getPosition() + 1;
-        File f = new File(q.getString(0));
-        if (f.isFile()) a.put(item(f));
+    List<String[]> rows = new ArrayList<>();
+    for (Uri u : new Uri[] {IMG, VID}) {
+      try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, null, null, null)) {
+        while (q != null && q.moveToNext()) {
+          String p = q.getString(0);
+          if (p != null) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
+        }
       }
+    }
+    rows.sort((x, y) -> Long.compare(Long.parseLong(y[1]), Long.parseLong(x[1])));
+    int n = c.getInt("n", 400), pos = c.getInt("o", 0);
+    JSArray a = new JSArray();
+    while (pos < rows.size() && a.length() < n) {
+      File f = new File(rows.get(pos)[0]);
+      pos++;
+      if (f.isFile()) a.put(item(f));
     }
     JSObject r = new JSObject();
     r.put("items", a);
@@ -451,29 +519,40 @@ public class SorterPlugin extends Plugin {
   /** ファイル名検索（部分一致・新しい順・最大500件） */
   @PluginMethod
   public void search(PluginCall c) {
-    JSArray a = new JSArray();
-    try (Cursor q = getContext().getContentResolver().query(IMG, new String[] {"_data"}, "_display_name LIKE ?", new String[] {"%" + c.getString("q") + "%"}, "date_modified DESC")) {
-      while (q != null && q.moveToNext() && a.length() < 500) {
-        File f = new File(q.getString(0));
-        if (f.isFile()) a.put(item(f));
+    List<String[]> rows = new ArrayList<>();
+    for (Uri u : new Uri[] {IMG, VID}) {
+      try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, "_display_name LIKE ?", new String[] {"%" + c.getString("q") + "%"}, null)) {
+        while (q != null && q.moveToNext()) {
+          String p = q.getString(0);
+          if (p != null) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
+        }
       }
+    }
+    rows.sort((x, y) -> Long.compare(Long.parseLong(y[1]), Long.parseLong(x[1])));
+    JSArray a = new JSArray();
+    for (String[] row : rows) {
+      if (a.length() >= 500) break;
+      File f = new File(row[0]);
+      if (f.isFile()) a.put(item(f));
     }
     done(c, "items", a);
   }
 
-  /** 画像を含むフォルダ一覧（新しい順） */
+  /** 画像・動画を含むフォルダ一覧（新しい順） */
   @PluginMethod
   public void folders(PluginCall c) {
     Map<String, long[]> m = new HashMap<>();
-    try (Cursor q = getContext().getContentResolver().query(IMG, new String[] {"_data", "date_modified"}, null, null, null)) {
-      while (q != null && q.moveToNext()) {
-        String p = q.getString(0);
-        String d = p == null ? null : new File(p).getParent();
-        if (d == null) continue;
-        long[] v = m.get(d);
-        if (v == null) m.put(d, v = new long[2]);
-        v[0]++;
-        v[1] = Math.max(v[1], q.getLong(1));
+    for (Uri u : new Uri[] {IMG, VID}) {
+      try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, null, null, null)) {
+        while (q != null && q.moveToNext()) {
+          String p = q.getString(0);
+          String d = p == null ? null : new File(p).getParent();
+          if (d == null) continue;
+          long[] v = m.get(d);
+          if (v == null) m.put(d, v = new long[2]);
+          v[0]++;
+          v[1] = Math.max(v[1], q.getLong(1));
+        }
       }
     }
     List<Map.Entry<String, long[]>> l = new ArrayList<>(m.entrySet());
@@ -536,7 +615,8 @@ public class SorterPlugin extends Plugin {
         File o = new File(getContext().getCacheDir(), "th/" + Integer.toHexString((p + f.lastModified() + f.length() + "|" + sz + (sq ? "q" : "")).hashCode()) + ".jpg");
         if (!o.exists()) {
           o.getParentFile().mkdirs();
-          Bitmap b = sq ? decodeSquare(p, sz) : ThumbnailUtils.createImageThumbnail(f, new Size(sz, sz), null);
+          Bitmap b = sq ? decodeSquare(p, sz) : isVid(f.getName()) ? videoThumb(f, sz) : ThumbnailUtils.createImageThumbnail(f, new Size(sz, sz), null);
+          if (b == null) throw new Exception("サムネイルを作れませんでした");
           try (FileOutputStream os = new FileOutputStream(o)) {
             b.compress(Bitmap.CompressFormat.JPEG, 80, os);
           }
