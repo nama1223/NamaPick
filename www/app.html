@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="20">
+<meta name="app-build" content="21">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -41,6 +41,10 @@ input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l
 .vui{position:absolute;left:0;right:0;bottom:10px;display:flex;align-items:center;gap:6px;padding:0 10px;z-index:3}
 .vui button{background:rgba(0,0,0,.62);color:#fff;border:0;border-radius:16px;padding:7px 12px;font-size:13px}
 .vui input{flex:1;accent-color:var(--ac)}
+.sl:fullscreen{background:#000}
+.sl:fullscreen video{width:100%;height:100%;object-fit:contain}
+.sl:fullscreen .vui{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.vsk{position:absolute;left:50%;top:16%;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;border-radius:14px;padding:6px 14px;font-size:15px;z-index:4;pointer-events:none}
 .dst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .dst button{padding:11px 2px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dst .e{color:var(--dim);border-style:dashed}
@@ -308,7 +312,8 @@ function view(list,idx,sorting,onClose){
  const swLabel=v=>v=='t'?'ゴミ箱へ移動':v[0]=='h'?`🔖${cfg.hold[+v[1]-1]}を付ける`:`「${cfg.slots[+v.slice(1)]?.n||'仕分け先'}」へ移動`;
  const el=document.createElement('div');
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
- let vCleanup=null;
+ let vCleanup=null,curVid=null,curVsk=null,seekDrag=null;
+ const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
  layer(el,()=>{vCleanup&&vCleanup();onClose&&onClose()});
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
  let disarmDel=()=>{};
@@ -320,15 +325,19 @@ function view(list,idx,sorting,onClose){
   const[w,sw,X]=geo();
   for(let k=-2;k<=2;k++){const it=list[cur+k];if(!it)continue;
    const s=document.createElement('div');s.className='sl';s.dataset.k=k;s.style.cssText=`width:${sw}px;left:${w/2-sw/2+k*X}px;transform:scale(${k?R:1})`;
-   s.innerHTML=(it.v?`<video src="${U(it.p)}" playsinline preload="metadata"></video>`+(k==0?`<div class="vp">▶</div><div class="vui"><button data-v="-10">«10秒</button><button data-v="play">▶</button><button data-v="10">10秒»</button><input class="vs" type="range" min="0" max="1000" value="0"><button data-v="fs">⛶</button></div>`:''):`<img src="${U(it.p)}" draggable="false">`)+(cfg.marks[it.p]?`<b class="hb">${esc(cfg.hold[cfg.marks[it.p]-1])}</b>`:'');
+   s.innerHTML=(it.v?`<video src="${U(it.p)}" playsinline preload="metadata"></video>`+(k==0?`<div class="vp">▶</div><div class="vsk" hidden></div><div class="vui"><button data-v="-10">«10秒</button><button data-v="play">▶</button><button data-v="10">10秒»</button><input class="vs" type="range" min="0" max="1000" value="0"><button data-v="fs">⛶</button></div>`:''):`<img src="${U(it.p)}" draggable="false">`)+(cfg.marks[it.p]?`<b class="hb">${esc(cfg.hold[cfg.marks[it.p]-1])}</b>`:'');
    trk.append(s)}
-  const vid=trk.querySelector('[data-k="0"] video');
+  const vid=trk.querySelector('[data-k="0"] video');curVid=vid||null;curVsk=trk.querySelector('.vsk');
   if(vid){const ui=trk.querySelector('.vui'),vp=trk.querySelector('.vp'),pb=ui.querySelector('[data-v="play"]'),vs=ui.querySelector('.vs');
    const sync=()=>{pb.textContent=vid.paused?'▶':'❚❚';vp.style.display=vid.paused?'flex':'none';if(vid.duration)vs.value=Math.round(vid.currentTime/vid.duration*1000)};
    vid.addEventListener('timeupdate',sync);vid.addEventListener('play',sync);vid.addEventListener('pause',sync);vid.addEventListener('loadedmetadata',sync);
    ui.addEventListener('pointerdown',e=>e.stopPropagation());ui.addEventListener('pointermove',e=>e.stopPropagation());ui.addEventListener('pointerup',e=>e.stopPropagation());
-   ui.querySelector('[data-v="-10"]').onclick=()=>{vid.currentTime=Math.max(0,vid.currentTime-10);sync()};
-   ui.querySelector('[data-v="10"]').onclick=()=>{vid.currentTime=Math.min(vid.duration||1e12,vid.currentTime+10);sync()};
+   const vsk2=trk.querySelector('.vsk');let vskT=0;const flash=s=>{if(!vsk2)return;vsk2.textContent=s;vsk2.hidden=false;clearTimeout(vskT);vskT=setTimeout(()=>vsk2.hidden=true,900)};
+   const skp=(btn,sgn)=>{let lt=0,done=false;const jump=s=>{vid.currentTime=Math.max(0,Math.min(vid.duration||1e12,vid.currentTime+s));flash((s>0?'+':'-')+Math.abs(s)+'秒');sync()};
+    btn.addEventListener('pointerdown',e=>{e.preventDefault();done=false;lt=setTimeout(()=>{done=true;jump(sgn*30)},450)});
+    btn.addEventListener('pointerup',()=>{clearTimeout(lt);if(!done)jump(sgn*10)});
+    btn.addEventListener('pointercancel',()=>clearTimeout(lt));btn.addEventListener('click',e=>e.preventDefault())};
+   skp(ui.querySelector('[data-v="-10"]'),-1);skp(ui.querySelector('[data-v="10"]'),1);
    pb.onclick=()=>{vid.paused?vid.play():vid.pause()};
    vs.oninput=()=>{if(vid.duration)vid.currentTime=vid.duration*vs.value/1000};
    ui.querySelector('[data-v="fs"]').onclick=()=>{const sl=trk.querySelector('[data-k="0"]');
@@ -340,8 +349,9 @@ function view(list,idx,sorting,onClose){
 
  /* 横スワイプ（前後の画像は左右に見切れて表示） */
  const tr=v=>{for(const s of trk.children)s.style.transition=v},scl=(t,dir)=>{for(const s of trk.children){const k=+s.dataset.k;s.style.transform=`scale(${k==0?1-(1-R)*t:k==dir?R+(1-R)*t:R})`}};
- car.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;dy=0;car.setPointerCapture(e.pointerId);trk.style.transition='none';tr('none')};
+ car.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;dy=0;car.setPointerCapture(e.pointerId);trk.style.transition='none';tr('none');seekDrag=null;const itc=list[cur];if(itc&&itc.v&&curVid&&curVid.duration){const r=car.getBoundingClientRect();if(e.clientX-r.left>30&&r.right-e.clientX>30)seekDrag={t0:curVid.currentTime,tgt:null}}};
  car.onpointermove=e=>{if(x0!=null){dx=e.clientX-x0;dy=e.clientY-y0;
+   if(seekDrag){if(Math.abs(dx)>10&&Math.abs(dx)>=Math.abs(dy)){const W=car.clientWidth||1;seekDrag.tgt=Math.max(0,Math.min(curVid.duration,seekDrag.t0+dx/W*120));if(curVsk){curVsk.textContent=fmtT(seekDrag.tgt)+' / '+fmtT(curVid.duration);curVsk.hidden=false}return}if(Math.abs(dy)>30)seekDrag=null}
    const vd=Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)?Math.sign(dy):0,v=vd?swDest(vd):'';
    if(sorting&&vd&&v){const s0=trk.querySelector('[data-k="0"]');
     if(s0){s0.style.transition='none';s0.style.transform=`translateY(${dy*0.5}px) scale(1)`}
@@ -349,6 +359,7 @@ function view(list,idx,sorting,onClose){
     if(th){th.hidden=Math.abs(dy)<80;if(!th.hidden)th.textContent=(vd>0?'⬇ 離すと':'⬆ 離すと')+swLabel(v)}return}
    trk.style.transform=`translateX(${dx}px)`;const dr=dx<0?1:-1;scl(list[cur+dr]?Math.min(1,Math.abs(dx)/step()):0,dr)}};
  car.onpointerup=e=>{if(x0==null)return;x0=null;
+  if(seekDrag){const sd=seekDrag;seekDrag=null;trk.style.transform='';dx=dy=0;if(sd.tgt!=null&&curVid){curVid.currentTime=sd.tgt;if(curVsk){curVsk.textContent=fmtT(sd.tgt);const el2=curVsk;setTimeout(()=>{if(el2)el2.hidden=true},700)}}return}
   const vd=Math.abs(dy)>80&&Math.abs(dy)>Math.abs(dx)*1.2?Math.sign(dy):0,v=vd?swDest(vd):'';
   if(sorting&&vd&&v){const th=q('.thint');if(th)th.hidden=true;trk.style.transform='';dy=0;
    if(swipeGo)swipeGo(v);return}
@@ -359,7 +370,7 @@ function view(list,idx,sorting,onClose){
   const d=dx<-50&&cur<list.length-1?1:dx>50&&cur>0?-1:0;
   trk.style.transition='transform .18s';trk.style.transform=`translateX(${-d*step()}px)`;tr('transform .18s');scl(d?1:0,d||1);
   setTimeout(()=>{cur+=d;render()},180)};
- car.onpointercancel=()=>{x0=null;y0=null;dy=0;const th=q('.thint');if(th)th.hidden=true;render()};
+ car.onpointercancel=()=>{x0=null;y0=null;dy=0;seekDrag=null;if(curVsk)curVsk.hidden=true;const th=q('.thint');if(th)th.hidden=true;render()};
 
  if(!sorting){
   const cu=()=>list[cur];
