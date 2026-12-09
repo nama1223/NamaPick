@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="1">
-<meta name="app-build" content="13">
+<meta name="app-build" content="14">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -38,8 +38,8 @@ input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l
 .dst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .dst button{padding:11px 2px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dst .e{color:var(--dim);border-style:dashed}
-.dst .h{background:#39331f}
-.dst .t{background:#3b2326}
+.dst .h{background:color-mix(in srgb,var(--ac) 30%,var(--sf));color:var(--tx);padding:15px 2px;font-size:14px}
+.dst .t{background:color-mix(in srgb,#e0483e 30%,var(--sf));color:var(--tx);font-weight:700;padding:15px 2px;font-size:14px}
 .fs{background:#000;padding:0;overflow:hidden;touch-action:none}
 .fs img{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#000d;color:var(--ovtx,#e9ecef);padding:9px 16px;border-radius:20px;z-index:99;max-width:90%}
@@ -87,6 +87,7 @@ button{touch-action:manipulation}
 .thm button{display:flex;align-items:center;gap:7px}
 .thm button.on{outline:2px solid var(--ac);outline-offset:1px;font-weight:700}
 .thm .sw{width:18px;height:18px;border-radius:50%;flex:none;border:1px solid #0006}
+.thint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#000c;color:var(--ovtx,#e9ecef);padding:9px 16px;border-radius:16px;z-index:6;font-size:14px;white-space:nowrap}
 .ckb{font-size:21px;background:none;border:0;padding:8px 10px;flex:none;color:var(--dim)}
 .ckb.on{color:var(--ac)}
 .pinb{background:none;border:0;font-size:17px;padding:6px 2px 6px 6px;line-height:1;flex:none}
@@ -293,9 +294,9 @@ function openList(t,load){
 
 /* ビューア兼 整頓画面（sorting=true で仕分けボタン表示） */
 function view(list,idx,sorting,onClose){
- let cur=Math.max(0,Math.min(idx,list.length-1)),x0=null,dx=0;const undo=[];
+ let cur=Math.max(0,Math.min(idx,list.length-1)),x0=null,dx=0,y0=null,dy=0,swipeTrash=null;const undo=[];
  const el=document.createElement('div');
- el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div></div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
+ el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden>⬇ 離すとゴミ箱へ移動</div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
  let vCleanup=null;
  layer(el,()=>{vCleanup&&vCleanup();onClose&&onClose()});
  const q=s=>el.querySelector(s),car=q('.car'),trk=q('.trk'),PEEK=.45,R=.75,geo=()=>{const w=car.clientWidth,sc=(w-20)/(1+2*PEEK*R);return[w,sc,sc/2+10+R*sc/2]},step=()=>geo()[2];
@@ -314,16 +315,21 @@ function view(list,idx,sorting,onClose){
 
  /* 横スワイプ（前後の画像は左右に見切れて表示） */
  const tr=v=>{for(const s of trk.children)s.style.transition=v},scl=(t,dir)=>{for(const s of trk.children){const k=+s.dataset.k;s.style.transform=`scale(${k==0?1-(1-R)*t:k==dir?R+(1-R)*t:R})`}};
- car.onpointerdown=e=>{x0=e.clientX;dx=0;car.setPointerCapture(e.pointerId);trk.style.transition='none';tr('none')};
- car.onpointermove=e=>{if(x0!=null){dx=e.clientX-x0;trk.style.transform=`translateX(${dx}px)`;const dr=dx<0?1:-1;scl(list[cur+dr]?Math.min(1,Math.abs(dx)/step()):0,dr)}};
+ car.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;dy=0;car.setPointerCapture(e.pointerId);trk.style.transition='none';tr('none')};
+ car.onpointermove=e=>{if(x0!=null){dx=e.clientX-x0;dy=e.clientY-y0;
+   if(sorting&&dy>30&&dy>Math.abs(dx)){trk.style.transform=`translateY(${dy*0.5}px)`;const th=q('.thint');if(th)th.hidden=dy<60;return}
+   trk.style.transform=`translateX(${dx}px)`;const dr=dx<0?1:-1;scl(list[cur+dr]?Math.min(1,Math.abs(dx)/step()):0,dr)}};
  car.onpointerup=e=>{if(x0==null)return;x0=null;
+  if(sorting&&dy>80&&dy>Math.abs(dx)*1.2){const th=q('.thint');if(th)th.hidden=true;trk.style.transform='';dy=0;
+   const it=list[cur];if(it&&swipeTrash)swipeTrash(it);return}
+  if(Math.abs(dx)<8&&Math.abs(dy)>=8){trk.style.transform='';const th=q('.thint');if(th)th.hidden=true;dy=0;return}
   if(Math.abs(dx)<8){trk.style.transform='';if(!list.length)return;
    const r=car.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,k=Math.abs(rx)<geo()[1]/2?0:Math.sign(rx);
    if(k==0)fs();else if(cur+k>=0&&cur+k<list.length){cur+=k;render()}return}
   const d=dx<-50&&cur<list.length-1?1:dx>50&&cur>0?-1:0;
   trk.style.transition='transform .18s';trk.style.transform=`translateX(${-d*step()}px)`;tr('transform .18s');scl(d?1:0,d||1);
   setTimeout(()=>{cur+=d;render()},180)};
- car.onpointercancel=()=>{x0=null;render()};
+ car.onpointercancel=()=>{x0=null;y0=null;dy=0;const th=q('.thint');if(th)th.hidden=true;render()};
 
  if(!sorting){
   const cu=()=>list[cur];
@@ -364,8 +370,8 @@ function view(list,idx,sorting,onClose){
      [['コピー',()=>navigator.clipboard.writeText(t).then(()=>toast('コピーしました'))],...(u?[['開く',()=>P.open({url:u}).catch(er)]]:[]),['閉じる']])}};
   el.onclick=e=>{const a=e.target.closest('[data-a]');a&&act[a.dataset.a]&&act[a.dataset.a]()}}
  if(sorting){
-  const d=q('.dst'),dr=()=>{d.innerHTML=cfg.slots.map((s,i)=>`<button data-i="${i}" class="${s.p?'':'e'}">${s.p?mk(s.p)+esc(s.n):'＋'}</button>`).join('')
-   +[1,2,3].map(n=>`<button data-h="${n}" class="h">🔖${esc(cfg.hold[n-1])}</button>`).join('')+'<button data-t="1" class="t">🗑</button>'};
+  const d=q('.dst'),dr=()=>{d.innerHTML=[1,2,3].map(n=>`<button data-h="${n}" class="h">🔖${esc(cfg.hold[n-1])}</button>`).join('')+'<button data-t="1" class="t">🗑 ゴミ箱</button>'
+   +cfg.slots.map((s,i)=>`<button data-i="${i}" class="${s.p?'':'e'}">${s.p?mk(s.p)+esc(s.n):'＋'}</button>`).join('')};
   let busy=0;
   const fly=b=>{const im=trk.querySelector('[data-k="0"] img');if(!im||!b)return;
    const r=im.getBoundingClientRect(),t=b.getBoundingClientRect(),g=im.cloneNode();
@@ -374,6 +380,7 @@ function view(list,idx,sorting,onClose){
    const dx=t.left+t.width/2-r.left-r.width/2,dy=t.top+t.height/2-r.top-r.height/2;
    requestAnimationFrame(()=>requestAnimationFrame(()=>{g.style.transform=`translate(${dx}px,${dy}px) scale(.05)`;g.style.opacity='0'}));
    setTimeout(()=>g.remove(),350)};
+  swipeTrash=it=>mv((vol(it.p)?.path||'/storage/emulated/0')+'/SorterTrash',null,{nomedia:true});
   const mv=async(dir,b,extra)=>{const it=list[cur];if(!it||busy)return;busy=1;
    try{const r=await P.move({src:it.p,dir,...extra}),i=list.indexOf(it);undo.push({it,from:it.p,to:r.p,i});delete cfg.marks[it.p];save();
     fly(b);list.splice(i,1);if(i<cur)cur--;if(cur>=list.length)cur=list.length-1;render()}
