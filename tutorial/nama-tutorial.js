@@ -71,7 +71,7 @@
     if (btn) btn.setAttribute('aria-label', S.openLabel);
   }
 
-  var ASSET_V = '24'; // 素材・キットの版。更新のたびに上げると端末側の古いキャッシュを確実に回避できる
+  var ASSET_V = '25'; // 素材・キットの版。更新のたびに上げると端末側の古いキャッシュを確実に回避できる
   function poseSrc(pose) { return IMG + 'N_' + pose + '.webp?v=' + ASSET_V; }
   function chapterById(id) { var cs = CHAPTERS(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
   function isDone(ch) { var r = rec.chapters[ch.id]; return !!(r && r.done && r.version >= (ch.since || 1)); }
