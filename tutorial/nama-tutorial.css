@@ -31,7 +31,7 @@
 .nt-hlbox {
   position: fixed; pointer-events: none;
   border: 3px solid #ffd94d; border-radius: 10px;
-  transition: top 0.18s, left 0.18s, width 0.18s, height 0.18s;
+  /* 遷移を付けると枠だけ遅れて滑り、タップ直後にズレて見えるため付けない（吹き出しと同時に動かす） */
 }
 #nt-dimsvg { position: fixed; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
 #nt-bubble {

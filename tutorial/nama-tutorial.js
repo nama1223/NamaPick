@@ -71,7 +71,7 @@
     if (btn) btn.setAttribute('aria-label', S.openLabel);
   }
 
-  var ASSET_V = '26'; // 素材・キットの版。更新のたびに上げると端末側の古いキャッシュを確実に回避できる
+  var ASSET_V = '27'; // 素材・キットの版。更新のたびに上げると端末側の古いキャッシュを確実に回避できる
   function poseSrc(pose) { return IMG + 'N_' + pose + '.webp?v=' + ASSET_V; }
   function chapterById(id) { var cs = CHAPTERS(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
   function isDone(ch) { var r = rec.chapters[ch.id]; return !!(r && r.done && r.version >= (ch.since || 1)); }
@@ -513,7 +513,12 @@
     root.classList.toggle('nt-dim', !targets.length); // 対象がある時は穴あき（シールド透明＋ハイライトの影）だけにする
     var rect = null;
     if (targets.length) {
-      targets[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // 対象が画面内に見えているステップではスクロールしない（タップのたびに画面全体がズレるのを防ぐ）。
+      // 見切れている時だけ、最も近い位置まで寄せる
+      var r0 = targets[0].getBoundingClientRect();
+      if (r0.top < 70 || r0.bottom > window.innerHeight - 70) {
+        targets[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
     }
     var _siCache = null, _siKey = '';
     var safeInsets = function () {
@@ -580,7 +585,14 @@
     counterEl.textContent = (player.idx + 1) + ' / ' + player.ch.steps.length;
     renderActions(step);
     requestAnimationFrame(place);
-    setTimeout(function () { if (rid === player.runId) place(); }, 380); // スクロール後の位置で合わせ直す
+    // スクロール中も毎フレーム位置を合わせ直す（380ms後に1回だけ合わせると、その瞬間に吹き出しが跳んで見える）
+    var trackUntil = Date.now() + 650;
+    var track = function () {
+      if (!player.active || rid !== player.runId) return;
+      place();
+      if (Date.now() < trackUntil) requestAnimationFrame(track);
+    };
+    requestAnimationFrame(track);
     root.classList.toggle('nt-passthrough', (step.mode === 'tap' || step.mode === 'free') && !!targets.length);
 
     player.operated = false;
