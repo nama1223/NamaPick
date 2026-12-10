@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="5">
-<meta name="app-build" content="31">
+<meta name="app-build" content="32">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -670,7 +670,7 @@ function settings(){
   B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button><button data-addm="1">フォルダをまとめて追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><div class="row"><b>スワイプの行き先（整頓中）</b></div><div class="row"><div><b>上スワイプ</b></div><button data-swu="1">${destLabel(cfg.swipeUp??'')}</button></div><div class="row"><div><b>下スワイプ</b></div><button data-swd="1">${destLabel(cfg.swipeDown??'t')}</button></div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
  }else{
   const thm=Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${t.ac}"></span>${t.n}</button>`).join('');
-  B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
+  B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-chka="1">APKの更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=`ゴミ箱を空にする（${r.n}件）`})}
  B.oninput=e=>{const d=e.target.dataset;if(d.n!=null)cfg.slots[d.n].n=e.target.value;if(d.h!=null)cfg.hold[d.h]=e.target.value;if(d.k!=null)cfg.keep=e.target.checked;if(d.s!=null)cfg.sim=+e.target.value;if(d.uo!=null)cfg.updOff=!e.target.checked;save()};
  B.onclick=async e=>{const d=e.target.dataset;
@@ -694,6 +694,7 @@ function settings(){
   if(d.swd)pickDest(cfg.swipeDown??'t',v=>{cfg.swipeDown=v;save();settings()});
   if(d.tr)emptyTrash();
   if(d.chk)checkUpd(1);
+  if(d.chka)checkApk(1);
   if(d.rst){cfg.updOff=true;save();delete localStorage.nm_upd;location.replace('index.html')}
   if(d.u!=null||d.d!=null){const i=+(d.u??d.d),j=d.u!=null?i-1:i+1;if(j>=0&&j<cfg.slots.length){[cfg.slots[i],cfg.slots[j]]=[cfg.slots[j],cfg.slots[i]];save();settings()}}}}
 
@@ -718,13 +719,32 @@ async function checkUpd(manual){if(cfg.updOff&&!manual)return;lastChk=Date.now()
  if(await confirmDlg(`更新（ビルド${bldOf(t)}）を取得しました。今すぐ再読み込みしますか？`,'再読み込み'))return location.replace('index.html');
  toast('更新を取得しました。次回起動時に反映されます',4000)}
 
+/* APK本体の更新確認（ネイティブ側の apkInfo/installApk は ver2 から搭載済み。ここがその Web 側） */
+let apkChkDone=false;
+async function checkApk(manual){
+ if(!P.apkInfo)return;
+ if(!manual&&(cfg.updOff||apkChkDone))return;
+ apkChkDone=true;
+ let j=null;
+ for(const u of ['https://nama1223.github.io/NamaPick/apk.json','https://nama1223.com/NamaPick/apk.json']){
+  try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);
+   const r=await fetch(u+'?t='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(tm);
+   if(r.ok){j=await r.json();break}}catch(e){}}
+ if(!j||!j.code){manual&&toast('APKの更新を確認できません（オフラインなど）',2500);return}
+ let cur=0;try{cur=(await P.apkInfo()).code||0}catch(e){}
+ if(j.code<=cur){manual&&toast('APKは最新です（ver'+(cur||'?')+'）',2000);return}
+ if(await confirmDlg(`アプリ本体の新しい版（ver${j.name||j.code}）があります。${j.notes?'\n'+j.notes:''}\nダウンロードして更新しますか？`,'更新する')){
+  toast('ダウンロード中…',3000);
+  try{await P.installApk({url:j.url,sha:j.sha256||''})}catch(e){toast('更新できません: '+((e&&e.message)||e),4500)}
+ }}
+
 function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_seen||0;
  if(seen&&seen!=bd)toast(`ビルド${bd}に${seen<bd?'更新':'切り替え'}しました`,3500);localStorage.nm_seen=bd}
 
 /* 起動 */
 async function init(){localStorage.nm_try=0;
  if(!(await P.access()).ok){B.innerHTML='<div class="msg"><p>「すべてのファイルへのアクセス」を許可してください</p><button class="pri" id="ga">許可画面を開く</button></div>';$('#ga').onclick=()=>P.requestAccess();return}
- ready=true;vols=(await P.vols()).vols;show('recent');upNote();checkUpd()}
+ ready=true;vols=(await P.vols()).vols;show('recent');upNote();checkUpd();setTimeout(()=>{if(!document.querySelector('.lay'))checkApk()},2500)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;
  if(!ready)init();
  else if(Date.now()-lastChk>600000&&!document.querySelector('.lay'))checkUpd()});
