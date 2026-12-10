@@ -56,6 +56,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.text.Normalizer;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -532,26 +534,62 @@ public class SorterPlugin extends Plugin {
     c.resolve(r);
   }
 
-  /** ファイル名検索（部分一致・新しい順・最大500件） */
+  private static String norm(String s) {
+    String v = Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+    StringBuilder b = new StringBuilder(v.length());
+    for (int i = 0; i < v.length(); i++) {
+      char ch = v.charAt(i);
+      b.append(ch >= '\u3041' && ch <= '\u3096' ? (char)(ch + 0x60) : ch);
+    }
+    return b.toString();
+  }
+
+  private static List<String> strings(JSArray a) {
+    List<String> out = new ArrayList<>();
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      try { String s = a.getString(i); if (s != null && !s.isEmpty()) out.add(norm(s)); } catch (Exception ignored) {}
+    }
+    return out;
+  }
+
+  /** 正規化したファイル名・親フォルダ名で検索（新しい順・最大500件） */
   @PluginMethod
   public void search(PluginCall c) {
-    List<String[]> rows = new ArrayList<>();
-    for (Uri u : new Uri[] {IMG, VID}) {
-      try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, "_display_name LIKE ?", new String[] {"%" + c.getString("q") + "%"}, null)) {
-        while (q != null && q.moveToNext()) {
-          String p = q.getString(0);
-          if (p != null) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
+    JSArray rawTerms = c.getArray("terms");
+    List<String> terms = strings(rawTerms), excl = strings(c.getArray("excl"));
+    if (rawTerms == null) { String legacy = c.getString("q", ""); if (!legacy.trim().isEmpty()) terms.add(norm(legacy.trim())); }
+    boolean inFolder = c.getBoolean("inFolder", true), inName = c.getBoolean("inName", true);
+    String types = c.getString("types", "all"), scope = c.getString("scope", "all"), dir = c.getString("dir");
+    pool.execute(() -> {
+      List<String[]> rows = new ArrayList<>();
+      List<Uri> uris = new ArrayList<>();
+      if (!"vid".equals(types)) uris.add(IMG);
+      if (!"img".equals(types)) uris.add(VID);
+      List<String> roots = new ArrayList<>();
+      StorageManager sm = (StorageManager)getContext().getSystemService(Context.STORAGE_SERVICE);
+      for (StorageVolume v : sm.getStorageVolumes()) { File root = v.getDirectory(); if (root != null) roots.add(root.getAbsolutePath()); }
+      for (Uri u : uris) {
+        try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, null, null, null)) {
+          while (q != null && q.moveToNext()) {
+            String p = q.getString(0);
+            if (p == null || ("dir".equals(scope) && (dir == null || !p.startsWith(dir.endsWith("/") ? dir : dir + "/")))) continue;
+            File f = new File(p); String name = norm(f.getName()), parent = f.getParent();
+            String relParent = parent == null ? "" : parent;
+            for (String root : roots) if (relParent.equals(root)) { relParent = ""; break; } else if (relParent.startsWith(root + "/")) { relParent = relParent.substring(root.length() + 1); break; }
+            String folder = norm(relParent);
+            String target = (inName ? name : "") + "\n" + (inFolder ? folder : "");
+            boolean ok = true;
+            for (String term : terms) if (!target.contains(term)) { ok = false; break; }
+            if (ok) for (String term : excl) if (target.contains(term)) { ok = false; break; }
+            if (ok) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
+          }
         }
       }
-    }
-    rows.sort((x, y) -> Long.compare(Long.parseLong(y[1]), Long.parseLong(x[1])));
-    JSArray a = new JSArray();
-    for (String[] row : rows) {
-      if (a.length() >= 500) break;
-      File f = new File(row[0]);
-      if (f.isFile()) a.put(item(f));
-    }
-    done(c, "items", a);
+      rows.sort((x, y) -> Long.compare(Long.parseLong(y[1]), Long.parseLong(x[1])));
+      JSArray a = new JSArray();
+      for (String[] row : rows) { if (a.length() >= 500) break; File f = new File(row[0]); if (f.isFile()) a.put(item(f)); }
+      done(c, "items", a);
+    });
   }
 
   /** 画像・動画を含むフォルダ一覧（新しい順） */

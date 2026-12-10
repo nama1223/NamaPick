@@ -8,7 +8,7 @@
 <script>
 /* 起動ローダー。OWN_APK=このAPKのネイティブ側の版（Javaを変えて必要な版が上がったら+1）。
    取得済みの更新版(localStorage.nm_upd)を使うのは、内蔵版よりビルドが新しく、必要なネイティブ版を満たし、起動に失敗し続けていない場合のみ。 */
-(async()=>{const OWN_APK=4,get=(t,k)=>+((t.match(new RegExp('name="'+k+'" content="(\\d+)"'))||[])[1])||0;
+(async()=>{const OWN_APK=5,get=(t,k)=>+((t.match(new RegExp('name="'+k+'" content="(\\d+)"'))||[])[1])||0;
  let u=localStorage.nm_upd;
  try{if(u){const own=await (await fetch('app.html')).text();
   if(get(own,'app-build')>=get(u,'app-build')||get(u,'apk-ver')>OWN_APK||(+localStorage.nm_try||0)>=3){delete localStorage.nm_upd;localStorage.nm_try=0;u=null}}}catch(e){u=null}
