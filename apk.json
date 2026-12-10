@@ -1,1 +1,7 @@
-{"code":5,"name":"5.0","notes":"検索が高機能になりました（フォルダ名との複合検索・除外・ひらがな／カタカナ対応・履歴など）","sha256":"585291de164d125c4c227517dc502495f76072c66cebeb1111b2d739b6913285","url":"https://github.com/nama1223/NamaPick/releases/download/apk-v5/NamaPick.apk"}
+{
+ "code": 5,
+ "name": "5.0",
+ "notes": "検索が高機能になりました（フォルダ名との複合検索・除外・ひらがな／カタカナ対応・履歴など）",
+ "sha256": "585291de164d125c4c227517dc502495f76072c66cebeb1111b2d739b6913285",
+ "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk"
+}
