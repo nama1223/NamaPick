@@ -1,4 +1,6 @@
 name: Build APK
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
@@ -55,6 +57,22 @@ jobs:
         with:
           name: NamaPick-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Update APK in repo root
+        run: |
+          VC=$(grep -oP 'versionCode\s+\K[0-9]+' android/app/build.gradle)
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
+          OLD=""
+          if curl -fsSL -o /tmp/old.apk "https://raw.githubusercontent.com/${{ github.repository }}/main/NamaPick.apk"; then
+            OLD=$("$AAPT2" dump badging /tmp/old.apk 2>/dev/null | grep -oP "versionCode='\K[0-9]+" || true)
+          fi
+          echo "repo root APK versionCode: ${OLD:-none} / new build: $VC"
+          if [ "$OLD" = "$VC" ]; then echo "same version, skip repo update"; exit 0; fi
+          cp android/app/build/outputs/apk/debug/app-debug.apk NamaPick.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add NamaPick.apk
+          git commit -m "APK wo ver$VC ni koushin (auto build)"
+          git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
       - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
