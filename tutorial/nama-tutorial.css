@@ -1,6 +1,6 @@
 /* NamaTutorial キット v1 — 共通スタイル（アプリ側CSSに依存しない） */
 #nt-btn {
-  position: fixed; right: 14px; bottom: 14px; z-index: 900;
+  position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 900;
   width: 62px; height: 62px; padding: 0; border: none; border-radius: 50%;
   background: transparent; cursor: pointer;
   box-shadow: none;

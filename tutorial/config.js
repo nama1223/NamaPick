@@ -13,7 +13,7 @@ window.NAMA_TUTORIAL_CONFIG = {
         { target: '#tabs', text: '下のタブで画面を切り替えるナマ。最新・フォルダ・整頓・設定の4つナマ', pose: 'point' },
         { target: '#tabs button[data-t="dir"]', text: '「フォルダ」は端末のフォルダ一覧ナマ。並び替えもここでできるナマ', pose: 'point' },
         { target: '.grid', bubblePos: 'top', text: '「最新」には新しい順に写真と動画が並ぶナマ。動画には再生時間のバッジが付くナマ', pose: 'point' },
-        { target: '#hs', text: '右上の🔍はファイル名の検索ナマ。「.mp4」のように拡張子でも探せるナマ', pose: 'point' },
+        { target: '#hs', text: '右上の🔍はファイル名の検索ナマ。「.jpg」のように拡張子でも探せるナマ', pose: 'point' },
         { target: '#hb', text: '「整頓」ボタンは、最新の写真をそのまま仕分け始められる入口ナマ', pose: 'point' }
       ]
     },
@@ -44,7 +44,7 @@ window.NAMA_TUTORIAL_CONFIG = {
     {
       id: 'search', title: '検索と並び替え', desc: '名前・拡張子で探すナマ', icon: 'question', since: 1, page: 'search',
       steps: [
-        { target: '.q', mode: 'free', text: 'ファイル名の一部で検索できるナマ。試しに「.mp4」と入れて検索してみるナマ。結果が出てから「つぎへ」に進むといいナマ', pose: 'point' },
+        { target: '.q', mode: 'free', text: 'ファイル名の一部で検索できるナマ。試しに「.jpg」と入れて検索してみるナマ。結果が出てから「つぎへ」に進むといいナマ', pose: 'point' },
         { target: '.srt', mode: 'free', text: '結果は日時順・名前順・サイズ順に並び替えられるナマ。右のボタンで昇順と降順を切り替えるナマ。実際に切り替えて試せるナマ', pose: 'point' },
         { text: 'フォルダ名に一致したフォルダも一緒に表示されるナマ。大きなフォルダの中身を探す時に便利ナマ', pose: 'thinking' }
       ]
@@ -72,7 +72,7 @@ window.NAMA_TUTORIAL_CONFIG = {
           { target: '#tabs', text: 'Switch screens with the tabs at the bottom: Latest, Folders, Sort, and Settings, nama', pose: 'point' },
           { target: '#tabs button[data-t="dir"]', text: 'Folders lists the folders on your device, and you can sort them here, nama', pose: 'point' },
           { target: '.grid', bubblePos: 'top', text: 'Latest shows photos and videos, newest first, nama. Videos carry a badge with their length, nama', pose: 'point' },
-          { target: '#hs', text: 'The 🔍 at the top right searches by file name, nama. You can also search by extension, like ".mp4", nama', pose: 'point' },
+          { target: '#hs', text: 'The 🔍 at the top right searches by file name, nama. You can also search by extension, like ".jpg", nama', pose: 'point' },
           { target: '#hb', text: 'The Sort button starts sorting straight from your latest photos, nama', pose: 'point' }
         ]
       },
@@ -103,7 +103,7 @@ window.NAMA_TUTORIAL_CONFIG = {
       {
         id: 'search', title: 'Search & Sorting', desc: 'Find by name or extension, nama', icon: 'question', since: 1, page: 'search',
         steps: [
-          { target: '.q', mode: 'free', text: 'Search by part of a file name, nama. Try typing ".mp4" and running the search, nama. Move on with Next once the results are out, nama', pose: 'point' },
+          { target: '.q', mode: 'free', text: 'Search by part of a file name, nama. Try typing ".jpg" and running the search, nama. Move on with Next once the results are out, nama', pose: 'point' },
           { target: '.srt', mode: 'free', text: 'Results can be sorted by date, name, or size, nama. The button on the right flips ascending and descending, and you can actually try switching them here, nama', pose: 'point' },
           { text: 'Folders whose names match are shown too, nama. Handy when digging into a big folder, nama', pose: 'thinking' }
         ]

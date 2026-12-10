@@ -71,7 +71,7 @@
     if (btn) btn.setAttribute('aria-label', S.openLabel);
   }
 
-  var ASSET_V = '25'; // 素材・キットの版。更新のたびに上げると端末側の古いキャッシュを確実に回避できる
+  var ASSET_V = '26'; // 素材・キットの版。更新のたびに上げると端末側の古いキャッシュを確実に回避できる
   function poseSrc(pose) { return IMG + 'N_' + pose + '.webp?v=' + ASSET_V; }
   function chapterById(id) { var cs = CHAPTERS(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
   function isDone(ch) { var r = rec.chapters[ch.id]; return !!(r && r.done && r.version >= (ch.since || 1)); }
@@ -515,6 +515,18 @@
     if (targets.length) {
       targets[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
+    var _siCache = null, _siKey = '';
+    var safeInsets = function () {
+      var key = window.innerWidth + 'x' + window.innerHeight;
+      if (_siCache && _siKey === key) return _siCache;
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+      document.body.appendChild(d);
+      var cs = getComputedStyle(d);
+      _siCache = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+      d.remove(); _siKey = key;
+      return _siCache;
+    };
     var place = function () {
       if (!player.active) return;
       rect = unionRect(player.els);
@@ -550,11 +562,12 @@
       bubble.style.display = 'block';
       var bh = bubble.offsetHeight || 190;
       var top;
-      if (step.bubblePos === 'bottom') top = window.innerHeight - bh - 12;
-      else if (step.bubblePos === 'top') top = 12;
-      else if (!rect) top = Math.max(12, (window.innerHeight - bh) / 2);
-      else if (bubbleBelow) top = Math.min(window.innerHeight - bh - 12, rect.bottom + 14);
-      else top = Math.max(12, rect.top - bh - 14);
+      var SI = safeInsets();
+      if (step.bubblePos === 'bottom') top = window.innerHeight - bh - 12 - SI.b;
+      else if (step.bubblePos === 'top') top = 12 + SI.t;
+      else if (!rect) top = Math.max(12 + SI.t, (window.innerHeight - bh) / 2);
+      else if (bubbleBelow) top = Math.min(window.innerHeight - bh - 12 - SI.b, rect.bottom + 14);
+      else top = Math.max(12 + SI.t, rect.top - bh - 14);
       bubble.style.top = top + 'px';
       var pose = step.pose || 'wave';
       if (pose === 'point') pose = rect ? pointPose(rect, bubbleBelow) : 'thinking';
