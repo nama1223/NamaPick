@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
-<meta name="apk-ver" content="5">
-<meta name="app-build" content="32">
+<meta name="apk-ver" content="3">
+<meta name="app-build" content="33">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -715,6 +715,11 @@ async function checkUpd(manual){if(cfg.updOff&&!manual)return;lastChk=Date.now()
  if(!t)return manual&&toast('更新を確認できません（オフラインなど）',2500);
  const now=bldOf(document.head.innerHTML);
  if(bldOf(t)<=now){manual&&toast('最新です（ビルド'+now+'）',2000);return}
+ /* 受け取った更新が必要とするネイティブ版が今のAPKより新しいと、ローダーが毎回破棄して案内がループする。
+    その場合は Web 更新を入れず、APK更新の案内（checkApk）に任せる */
+ const need=+((t.match(/name="apk-ver" content="(\d+)"/)||[])[1])||0;
+ if(need&&P.apkInfo){let cur=0;try{cur=(await P.apkInfo()).code||0}catch(e){}
+  if(need>cur)return}
  localStorage.nm_upd=t;
  if(await confirmDlg(`更新（ビルド${bldOf(t)}）を取得しました。今すぐ再読み込みしますか？`,'再読み込み'))return location.replace('index.html');
  toast('更新を取得しました。次回起動時に反映されます',4000)}
