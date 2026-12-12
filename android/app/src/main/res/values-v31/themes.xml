@@ -12,6 +12,6 @@
         <item name="android:windowBackground">@drawable/splash</item>
         <item name="android:windowSplashScreenBackground">#FFEBD6</item>
         <item name="android:windowSplashScreenIconBackgroundColor">#FFEBD6</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
     </style>
 </resources>
