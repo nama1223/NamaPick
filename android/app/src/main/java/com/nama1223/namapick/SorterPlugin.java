@@ -63,6 +63,7 @@ import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "Sorter")
 public class SorterPlugin extends Plugin {
+  private static final java.util.concurrent.atomic.AtomicBoolean apkDownloading = new java.util.concurrent.atomic.AtomicBoolean(false);
   private final ExecutorService pool = Executors.newFixedThreadPool(3);
   private static final Uri IMG = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
   private static final Uri VID = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
@@ -431,13 +432,35 @@ public class SorterPlugin extends Plugin {
 
     String url = c.getString("url");
     String sha = c.getString("sha");
+    if (!apkDownloading.compareAndSet(false, true)) {
+      c.reject("APKのダウンロードが既に進行中です");
+      return;
+    }
     pool.execute(() -> {
       try {
         File out = new File(getContext().getCacheDir(), "update.apk");
-        try (InputStream in = new java.net.URL(url).openStream(); FileOutputStream os = new FileOutputStream(out)) {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        long total = conn.getContentLengthLong();
+        long doneBytes = 0;
+        int lastPct = -1;
+        try (InputStream in = conn.getInputStream(); FileOutputStream os = new FileOutputStream(out)) {
           byte[] b = new byte[1 << 16];
           int r;
-          while ((r = in.read(b)) > 0) os.write(b, 0, r);
+          while ((r = in.read(b)) > 0) {
+            os.write(b, 0, r);
+            doneBytes += r;
+            if (total > 0) {
+              int pct = (int) (doneBytes * 100 / total);
+              if (pct != lastPct) {
+                lastPct = pct;
+                JSObject ev = new JSObject();
+                ev.put("pct", pct);
+                notifyListeners("apkProgress", ev);
+              }
+            }
+          }
         }
         if (sha != null && !sha.isEmpty()) {
           java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
@@ -462,6 +485,8 @@ public class SorterPlugin extends Plugin {
         c.resolve();
       } catch (Exception e) {
         c.reject(String.valueOf(e));
+      } finally {
+        apkDownloading.set(false);
       }
     });
   }
@@ -508,30 +533,52 @@ public class SorterPlugin extends Plugin {
     }
   }
 
-  /** 全ストレージの最新画像・動画 */
+  /** 全ストレージの最新画像・動画（新しい順に必要な分だけ取得） */
   @PluginMethod
   public void recent(PluginCall c) {
-    List<String[]> rows = new ArrayList<>();
-    for (Uri u : new Uri[] {IMG, VID}) {
-      try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, null, null, null)) {
-        while (q != null && q.moveToNext()) {
-          String p = q.getString(0);
-          if (p != null) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
-        }
-      }
-    }
-    rows.sort((x, y) -> Long.compare(Long.parseLong(y[1]), Long.parseLong(x[1])));
     int n = c.getInt("n", 400), pos = c.getInt("o", 0);
-    JSArray a = new JSArray();
-    while (pos < rows.size() && a.length() < n) {
-      File f = new File(rows.get(pos)[0]);
-      pos++;
-      if (f.isFile()) a.put(item(f));
-    }
-    JSObject r = new JSObject();
-    r.put("items", a);
-    r.put("next", pos);
-    c.resolve(r);
+    pool.execute(() -> {
+      try {
+        // 全件を読み込んで並べ替えると起動が重いので、提供側で新しい順に
+        // 必要な件数（pos+n）だけ取得してマージする
+        List<String[]> rows = new ArrayList<>();
+        int limit = pos + n;
+        for (Uri u : new Uri[] {IMG, VID}) {
+          Bundle args = new Bundle();
+          args.putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, new String[] {"date_modified"});
+          args.putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING);
+          args.putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit);
+          try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, args, null)) {
+            while (q != null && q.moveToNext()) {
+              String p = q.getString(0);
+              if (p != null) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
+            }
+          } catch (Exception e) {
+            // 制限付きクエリが使えない場合は従来の全件取得に落とす
+            try (Cursor q = getContext().getContentResolver().query(u, new String[] {"_data", "date_modified"}, null, null, "date_modified DESC")) {
+              while (q != null && q.moveToNext()) {
+                String p = q.getString(0);
+                if (p != null) rows.add(new String[] {p, String.valueOf(q.getLong(1))});
+              }
+            }
+          }
+        }
+        rows.sort((x, y) -> Long.compare(Long.parseLong(y[1]), Long.parseLong(x[1])));
+        JSArray a = new JSArray();
+        int i = pos;
+        while (i < rows.size() && a.length() < n) {
+          File f = new File(rows.get(i)[0]);
+          i++;
+          if (f.isFile()) a.put(item(f));
+        }
+        JSObject r = new JSObject();
+        r.put("items", a);
+        r.put("next", i);
+        c.resolve(r);
+      } catch (Exception e) {
+        c.reject(String.valueOf(e));
+      }
+    });
   }
 
   private static String norm(String s) {
