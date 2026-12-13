@@ -16,6 +16,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -58,6 +60,7 @@ jobs:
           name: NamaPick-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Update APK in repo root
+        continue-on-error: true
         run: |
           VC=$(grep -oP 'versionCode\s+\K[0-9]+' android/app/build.gradle)
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
@@ -74,6 +77,7 @@ jobs:
           git commit -m "APK wo ver$VC ni koushin (auto build)"
           git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
       - name: Publish to Releases
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
