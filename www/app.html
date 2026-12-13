@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="34">
+<meta name="app-build" content="35">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -743,10 +743,10 @@ async function checkApk(manual){
   apkDl=true;
   const bar=toast('ダウンロード中… 0%',120000);
   let lis=null;
-  try{lis=await P.addListener('apkProgress',e=>{bar.textContent='ダウンロード中… '+(e.pct??0)+'%'})}catch(e){}
+  const poll=setInterval(async()=>{try{const r=await P.apkProgress();bar.textContent='ダウンロード中… '+(r.pct??0)+'%'}catch(e){}},500);
   try{await P.installApk({url:j.url,sha:j.sha256||''});bar.textContent='ダウンロード完了。更新画面を開きます'}
   catch(e){bar.textContent='更新できません: '+((e&&e.message)||e)}
-  finally{apkDl=false;lis&&lis.remove&&lis.remove();setTimeout(()=>bar.remove(),4000)}
+  finally{apkDl=false;clearInterval(poll);setTimeout(()=>bar.remove(),4000)}
  }}
 
 function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_seen||0;

@@ -64,6 +64,7 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "Sorter")
 public class SorterPlugin extends Plugin {
   private static final java.util.concurrent.atomic.AtomicBoolean apkDownloading = new java.util.concurrent.atomic.AtomicBoolean(false);
+  private static volatile int apkPct = 0;
   private final ExecutorService pool = Executors.newFixedThreadPool(3);
   private static final Uri IMG = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
   private static final Uri VID = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
@@ -419,6 +420,14 @@ public class SorterPlugin extends Plugin {
     }
   }
 
+  @PluginMethod
+  public void apkProgress(PluginCall c) {
+    JSObject r = new JSObject();
+    r.put("pct", apkPct);
+    r.put("busy", apkDownloading.get());
+    c.resolve(r);
+  }
+
   /** APK をダウンロードしてシステムのインストーラを開く（自己更新用）。sha があれば SHA-256 を照合する */
   @PluginMethod
   public void installApk(PluginCall c) {
@@ -432,6 +441,7 @@ public class SorterPlugin extends Plugin {
 
     String url = c.getString("url");
     String sha = c.getString("sha");
+    apkPct = 0;
     if (!apkDownloading.compareAndSet(false, true)) {
       c.reject("APKのダウンロードが既に進行中です");
       return;
@@ -455,6 +465,7 @@ public class SorterPlugin extends Plugin {
               int pct = (int) (doneBytes * 100 / total);
               if (pct != lastPct) {
                 lastPct = pct;
+                apkPct = pct;
                 JSObject ev = new JSObject();
                 ev.put("pct", pct);
                 notifyListeners("apkProgress", ev);
