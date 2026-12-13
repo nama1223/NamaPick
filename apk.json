@@ -1,7 +1,7 @@
 {
- "code": 6,
- "name": "6.0",
- "notes": "起動画面のアイコンがズームしてはみ出していたのを直しました",
- "sha256": "9d0f7214e24ede2089275ed94c9ae28722ac801f2cfe96879d5ad5dd1ec6f57f",
- "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=6"
+ "code": 7,
+ "name": "7.0",
+ "notes": "起動画面の色合わせ、更新の進捗表示、起動の高速化",
+ "sha256": "22e3a2465d516da9fe254bacd2b51f9729175b12881d0b4021d31bd0368b28c5",
+ "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=7"
 }
