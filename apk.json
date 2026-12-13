@@ -1,7 +1,7 @@
 {
- "code": 7,
- "name": "7.0",
- "notes": "起動画面の色合わせ、更新の進捗表示、起動の高速化",
- "sha256": "22e3a2465d516da9fe254bacd2b51f9729175b12881d0b4021d31bd0368b28c5",
- "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=7"
+ "code": 8,
+ "name": "8.0",
+ "notes": "更新の進捗表示を改善",
+ "sha256": "0463a9d9052c0c05770b3b7ef585c9458724bd2423679eeb2e9e7d8b5c396f39",
+ "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v8/NamaPick.apk"
 }
