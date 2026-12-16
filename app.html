@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="45">
+<meta name="app-build" content="46">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -301,7 +301,7 @@ const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)retur
  const isVid=/\.(mp4|mov|m4v|3gp|mkv|webm|avi)$/i.test(p);
  P.thumb(isVid?{p,s:256}:{p,s:256,sq:true}).then(r=>set(r.p||p),()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
- items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.onclick=()=>open(i);
+ items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell'+(SEL.set.has(it.p)?' on':'');d.dataset.p=it.p;d.onclick=e=>{if(PICK&&PICK.pick){const r=d.getBoundingClientRect();if(e.clientX-r.left<40&&r.bottom-e.clientY<40)return zoom(items,i);toggle(it.p)}else open(i)};
   let h='';const m=cfg.marks[it.p];if(m)h+=`<b class="hb">${esc(holdName(m-1))}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});return g}
 
 /* 最新 */
@@ -696,7 +696,7 @@ let selDelUntil=0,selDelTimer=0;const selDov=document.createElement('div');
 selDov.className='darm fix';selDov.hidden=true;document.querySelector('#app').append(selDov);
 function disarmSelDel(){selDelUntil=0;clearInterval(selDelTimer);selDelTimer=0;selDov.hidden=true;$('#sdl').classList.remove('arm')}
 function refreshSel(){disarmSelDel();B.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=t('selectedCount',{n:SEL.set.size})}
-function setSel(on){SEL.on=on?1:0;SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;B.classList.toggle('sel',!!on);$('#zb').hidden=!!on||curTab!='recent';refreshSel()}
+function setSel(on){if(PICK&&PICK.pick&&!on){SEL.on=1;$('#mh').hidden=true;$('#sbar').hidden=false;B.classList.add('sel');$('#zb').hidden=curTab!='recent';refreshSel();return}SEL.on=on?1:0;if(on||!(PICK&&PICK.pick))SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;B.classList.toggle('sel',!!on);$('#zb').hidden=(!!on&&!(PICK&&PICK.pick))||curTab!='recent';refreshSel()}
 function toggle(p,force){if(force===true||!SEL.set.has(p))SEL.set.add(p);else SEL.set.delete(p);SEL.last=p;refreshSel()}
 function selDay(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast(t('selectFirst'));
  const day=dkey(it.t,'d'),ps=RS.items.filter(x=>dkey(x.t,'d')==day).map(x=>x.p),all=ps.every(p=>SEL.set.has(p));
@@ -807,6 +807,7 @@ function settings(){
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
+['2026-12-16','ビルド46','画像選択モードでフォルダ内もタップ選択できるようにし、複数選択モードを維持するようにしました'],
 ['2026-12-16','APK ver15／ビルド45','画像選択画面をNamaPick本体そのものにしました（最新・フォルダ・年月日切替・長押し選択）'],
 ['2026-12-16','APK ver14','画像選択画面にプレビュー・日付表示と年月日切替・フォルダ選択を追加し、上下の余白を調整しました'],
 ['2026-12-16','APK ver13','画像選択画面の見た目を本体に寄せました'],
@@ -929,7 +930,7 @@ async function init(){localStorage.nm_try=0;
  try{PICK=P.pickInfo?await P.pickInfo():null}catch(e){}
  if(PICK&&PICK.pick){
   document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.t=='sort'||b.dataset.t=='set')b.hidden=true});
-  $('#hb').hidden=true;$('#sdl').hidden=true;
+  $('#hb').hidden=true;$('#sdl').hidden=true;$('#sx').hidden=true;
   const send=document.createElement('button');send.className='pri';send.id='psend';send.textContent='選択を送信（0枚）';
   send.onclick=()=>{if(SEL.set.size)P.pickDone({paths:[...SEL.set]})};
   $('#sbar').append(send);
