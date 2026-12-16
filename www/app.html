@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="44">
+<meta name="app-build" content="45">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -807,6 +807,7 @@ function settings(){
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
+['2026-12-16','APK ver15／ビルド45','画像選択画面をNamaPick本体そのものにしました（最新・フォルダ・年月日切替・長押し選択）'],
 ['2026-12-16','APK ver14','画像選択画面にプレビュー・日付表示と年月日切替・フォルダ選択を追加し、上下の余白を調整しました'],
 ['2026-12-16','APK ver13','画像選択画面の見た目を本体に寄せました'],
 ['2026-12-16','APK ver12','画像選択画面のサムネイル解像度を上げました'],
@@ -921,9 +922,23 @@ function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_
  if(seen&&seen!=bd)toast(t(seen<bd?'buildUpdated':'buildSwitched',{n:bd}),3500);localStorage.nm_seen=bd}
 
 /* 起動 */
+let PICK=null;
 async function init(){localStorage.nm_try=0;
  if(!(await P.access()).ok){B.innerHTML=`<div class="msg"><p>${t('accessMsg')}</p><button class="pri" id="ga">${t('openPermSettings')}</button></div>`;$('#ga').onclick=()=>P.requestAccess();return}
- ready=true;vols=(await P.vols()).vols;show('recent');upNote();checkUpd();setTimeout(()=>{if(!document.querySelector('.lay'))checkApk()},2500)}
+ ready=true;vols=(await P.vols()).vols;
+ try{PICK=P.pickInfo?await P.pickInfo():null}catch(e){}
+ if(PICK&&PICK.pick){
+  document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.t=='sort'||b.dataset.t=='set')b.hidden=true});
+  $('#hb').hidden=true;$('#sdl').hidden=true;
+  const send=document.createElement('button');send.className='pri';send.id='psend';send.textContent='選択を送信（0枚）';
+  send.onclick=()=>{if(SEL.set.size)P.pickDone({paths:[...SEL.set]})};
+  $('#sbar').append(send);
+  const origRefresh=refreshSel;
+  show('recent');setSel(true);
+  const iv=setInterval(()=>{send.textContent=`選択を送信（${SEL.set.size}枚）`;send.disabled=!SEL.set.size},300);
+  return;
+ }
+ show('recent');upNote();checkUpd();setTimeout(()=>{if(!document.querySelector('.lay'))checkApk()},2500)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;
  if(!ready)init();
  else if(Date.now()-lastChk>600000&&!document.querySelector('.lay'))checkUpd()});
