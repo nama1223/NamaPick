@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="46">
+<meta name="app-build" content="47">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -87,6 +87,7 @@ button{touch-action:manipulation}
 .sel .cell.on::after{content:'✓';background:var(--ac);color:#08261c;border-color:var(--ac)}
 .sel .cell::before{content:'👁';position:absolute;left:4px;bottom:4px;width:28px;height:28px;line-height:28px;text-align:center;font-size:15px;background:#000a;border-radius:50%}
 .sel .cell.on{outline:3px solid var(--ac);outline-offset:-3px}
+#body[data-mode=m] .cell::before,#body[data-mode=m] .cell::after,#body[data-mode=y] .cell::before,#body[data-mode=y] .cell::after{display:none}
 .sel .hb{top:30px}
 #sbar button{padding:8px 9px;font-size:13px}
 .toast.bt{top:auto;bottom:calc(72px + env(safe-area-inset-bottom))}
@@ -291,8 +292,9 @@ function setLang(l){if(l==LANG)return;LANG=l;cfg.lang=l;save();applyLang();
  if(ready&&curTab){const st=B.scrollTop;show(curTab);B.scrollTop=st}}
 $('#langsw').onclick=e=>{const l=e.target.dataset.lang;l&&setLang(l)};
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;t&&ready&&show(t)};
+function syncSbar(inFolder){const f=inFolder||curTab=='dir';$('#sa').hidden=!!f;$('#ss').hidden=!!f}
 function show(tb){if(SEL.on)setSel(false);curTab=tb;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tb));
- $('#ttl').textContent=t(T[tb][0]);$('#langsw').hidden=tb!='set';$('#hb').hidden=tb!='recent';$('#hn').hidden=tb!='dir';$('#zb').hidden=tb!='recent';B.onclick=B.oninput=B.onpointerdown=B.onpointermove=B.onpointerup=B.onpointercancel=null;B.scrollTop=0;T[tb][1]()}
+ $('#ttl').textContent=t(T[tb][0]);$('#langsw').hidden=tb!='set';$('#hb').hidden=tb!='recent';$('#hn').hidden=tb!='dir';$('#zb').hidden=tb!='recent';syncSbar();B.onclick=B.oninput=B.onpointerdown=B.onpointermove=B.onpointerup=B.onpointercancel=null;B.scrollTop=0;T[tb][1]()}
 
 /* サムネイル付きグリッド */
 const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;obs.unobserve(e.target);
@@ -301,7 +303,9 @@ const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)retur
  const isVid=/\.(mp4|mov|m4v|3gp|mkv|webm|avi)$/i.test(p);
  P.thumb(isVid?{p,s:256}:{p,s:256,sq:true}).then(r=>set(r.p||p),()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
- items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell'+(SEL.set.has(it.p)?' on':'');d.dataset.p=it.p;d.onclick=e=>{if(PICK&&PICK.pick){const r=d.getBoundingClientRect();if(e.clientX-r.left<40&&r.bottom-e.clientY<40)return zoom(items,i);toggle(it.p)}else open(i)};
+ items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell'+(SEL.set.has(it.p)?' on':'');d.dataset.p=it.p;let lpT; d.onpointerdown=()=>{lpT=setTimeout(()=>{lpT=-1;navigator.vibrate&&navigator.vibrate(20);if(!SEL.on)setSel(true);toggle(it.p,true);document.querySelectorAll('.lay').forEach(x=>x.classList.add('sel'))},450)};
+  d.onpointerup=d.onpointercancel=()=>{if(lpT!=-1)clearTimeout(lpT)};
+  d.onclick=e=>{if(lpT==-1){lpT=0;return}if(SEL.on){const r=d.getBoundingClientRect();if(e.clientX-r.left<40&&r.bottom-e.clientY<40)return zoom(items,i);toggle(it.p)}else open(i)};
   let h='';const m=cfg.marks[it.p];if(m)h+=`<b class="hb">${esc(holdName(m-1))}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});return g}
 
 /* 最新 */
@@ -321,7 +325,7 @@ async function recent(){RS.items=[];RS.next=0;RS.end=false;
  B.onpointermove=e=>{if(Math.abs(e.clientX-lpX)+Math.abs(e.clientY-lpY)>12&&lpT!=-1)clearTimeout(lpT)};
  B.onpointerup=B.onpointercancel=()=>{if(lpT!=-1)clearTimeout(lpT)};
  B.onclick=e=>{if(lpT==-1){lpT=0;return}const c=e.target.closest('.cell');if(!c)return;
-  if(!SEL.on)return tapCell(+c.dataset.i);
+  if(!SEL.on||RS.mode!='d')return tapCell(+c.dataset.i);
   const r=c.getBoundingClientRect();
   if(e.clientX-r.left<40&&r.bottom-e.clientY<40)zoom(RS.items,+c.dataset.i);else toggle(c.dataset.p)};
  await more()}
@@ -330,7 +334,7 @@ async function more(){if(RS.busy||RS.end)return;RS.busy=1;
  const r=await P.recent({n,o:RS.next});RS.busy=0;RS.next=r.next;if(r.items.length<n)RS.end=true;
  RS.items.push(...r.items);drawRecent()}
 function drawRecent(){if(curTab!='recent')return;
- const st=B.scrollTop,m=RS.mode,w=document.createElement('div');let key,g;w.className='rw';
+ const st=B.scrollTop,m=RS.mode,w=document.createElement('div');B.dataset.mode=m;let key,g;w.className='rw';
  document.querySelectorAll('#zb button').forEach(b=>b.classList.toggle('on',b.dataset.m==m));
  RS.items.forEach((it,i)=>{const k=dkey(it.t,m);
   if(k!=key){key=k;const h=document.createElement('div');h.className='dh';h.textContent=k;g=document.createElement('div');g.className='grid c'+CN[m];w.append(h,g)}
@@ -339,7 +343,7 @@ function drawRecent(){if(curTab!='recent')return;
  if(!RS.end){const e=document.createElement('div');e.className='msg';e.textContent=t('loading');w.append(e);sob.observe(e)}
  B.replaceChildren(w);B.scrollTop=st}
 function setMode(m,i){
- if(i==null){const t=B.getBoundingClientRect().top,c=[...B.querySelectorAll('.cell')].find(c=>c.getBoundingClientRect().top>=t);i=c?+c.dataset.i:0}
+ if(i==null){const t=B.getBoundingClientRect().top,c=[...document.querySelectorAll('.cell')].find(c=>c.getBoundingClientRect().top>=t);i=c?+c.dataset.i:0}
  RS.mode=m;drawRecent();B.querySelector(`[data-i="${i}"]`)?.scrollIntoView({block:'center'})}
 const tapCell=i=>RS.mode=='d'?view(RS.items,i,false,drawRecent):setMode(RS.mode=='y'?'m':'d',i);
 
@@ -436,7 +440,7 @@ function openList(ttl,load,path){
  if(path)lastFolderPath=path;
  const el=document.createElement('div');let items=[];
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span>${esc(ttl)}</span><button class="pri sr">${t('sortBtn')}</button></div><div class="sc"></div>`;
- el.querySelector('.hd').insertAdjacentHTML('afterend',`<div class="srt"><select class="lk"><option value="time">${t('byDate')}</option><option value="name">${t('byName')}</option></select><button class="ld"></button></div>`);
+ el.classList.toggle('sel',!!SEL.on);el.querySelector('.hd').insertAdjacentHTML('afterend',`<div class="srt"><select class="lk"><option value="time">${t('byDate')}</option><option value="name">${t('byName')}</option></select><button class="ld"></button><button class="fa">フォルダ内全選択</button></div>`);
  const lk=el.querySelector('.lk'),ld=el.querySelector('.ld'),ls=()=>cfg.listSort||{k:'time',d:-1};
  const paint=()=>{lk.value=ls().k;ld.textContent=ls().k=='name'?(ls().d>0?t('nameAsc'):t('nameDesc')):(ls().d<0?t('newest'):t('oldest'))};
  lk.onchange=()=>{cfg.listSort={k:lk.value,d:lk.value=='name'?1:-1};save();paint();draw()};
@@ -446,7 +450,8 @@ function openList(ttl,load,path){
   if(so.d<0)items.reverse();
   el.querySelector('.sc').replaceChildren(grid(items,i=>view(items,i,false,draw)))};
  paint();
- layer(el);el.querySelector('.bk').onclick=back;el.querySelector('.sr').onclick=()=>view(items,0,true,draw);draw()}
+ el.querySelector('.fa').onclick=()=>{if(!SEL.on){setSel(true);el.classList.add('sel')}const all=items.every(x=>SEL.set.has(x.p));items.forEach(x=>all?SEL.set.delete(x.p):SEL.set.add(x.p));refreshSel();toast(all?'全解除しました':items.length+'件選択しました',1500)};
+ layer(el,()=>syncSbar());syncSbar(true);el.querySelector('.bk').onclick=back;el.querySelector('.sr').onclick=()=>view(items,0,true,draw);draw()}
 
 /* ビューア兼 整頓画面（sorting=true で仕分けボタン表示） */
 function view(list,idx,sorting,onClose){
@@ -695,7 +700,7 @@ const tdir=p=>(vol(p)?.path||'/storage/emulated/0')+'/SorterTrash';
 let selDelUntil=0,selDelTimer=0;const selDov=document.createElement('div');
 selDov.className='darm fix';selDov.hidden=true;document.querySelector('#app').append(selDov);
 function disarmSelDel(){selDelUntil=0;clearInterval(selDelTimer);selDelTimer=0;selDov.hidden=true;$('#sdl').classList.remove('arm')}
-function refreshSel(){disarmSelDel();B.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=t('selectedCount',{n:SEL.set.size})}
+function refreshSel(){disarmSelDel();document.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=t('selectedCount',{n:SEL.set.size})}
 function setSel(on){if(PICK&&PICK.pick&&!on){SEL.on=1;$('#mh').hidden=true;$('#sbar').hidden=false;B.classList.add('sel');$('#zb').hidden=curTab!='recent';refreshSel();return}SEL.on=on?1:0;if(on||!(PICK&&PICK.pick))SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;B.classList.toggle('sel',!!on);$('#zb').hidden=(!!on&&!(PICK&&PICK.pick))||curTab!='recent';refreshSel()}
 function toggle(p,force){if(force===true||!SEL.set.has(p))SEL.set.add(p);else SEL.set.delete(p);SEL.last=p;refreshSel()}
 function selDay(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast(t('selectFirst'));
@@ -807,6 +812,7 @@ function settings(){
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
+['2026-12-17','ビルド47','選択モード周りを整理しました（全解除・年/月表示では選択表示オフ・フォルダ内選択表示と全選択）'],
 ['2026-12-16','ビルド46','画像選択モードでフォルダ内もタップ選択できるようにし、複数選択モードを維持するようにしました'],
 ['2026-12-16','APK ver15／ビルド45','画像選択画面をNamaPick本体そのものにしました（最新・フォルダ・年月日切替・長押し選択）'],
 ['2026-12-16','APK ver14','画像選択画面にプレビュー・日付表示と年月日切替・フォルダ選択を追加し、上下の余白を調整しました'],
@@ -930,7 +936,7 @@ async function init(){localStorage.nm_try=0;
  try{PICK=P.pickInfo?await P.pickInfo():null}catch(e){}
  if(PICK&&PICK.pick){
   document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.t=='sort'||b.dataset.t=='set')b.hidden=true});
-  $('#hb').hidden=true;$('#sdl').hidden=true;$('#sx').hidden=true;
+  $('#hb').hidden=true;$('#sdl').hidden=true;$('#sx').textContent='全解除';$('#sx').onclick=()=>{SEL.set.clear();refreshSel()};
   const send=document.createElement('button');send.className='pri';send.id='psend';send.textContent='選択を送信（0枚）';
   send.onclick=()=>{if(SEL.set.size)P.pickDone({paths:[...SEL.set]})};
   $('#sbar').append(send);
