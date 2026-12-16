@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="37">
+<meta name="app-build" content="38">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -803,11 +803,12 @@ function settings(){
   B.innerHTML=bar+`<div class="row"><b>${t('destinations')}</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">${t('addSlot')}</button><button data-addm="1">${t('addFoldersBulk')}</button></div><div class="row"><b>${t('holdNames')}</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(holdName(i))}">`).join('')}</div><div class="row"><b>${t('swipeDestSort')}</b></div><div class="row"><div><b>${t('swipeUp')}</b></div><button data-swu="1">${destLabel(cfg.swipeUp??'')}</button></div><div class="row"><div><b>${t('swipeDown')}</b></div><button data-swd="1">${destLabel(cfg.swipeDown??'t')}</button></div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>${t('keepLastFolder')}</label>`;
  }else{
   const thm=Object.entries(THEMES).map(([k,th])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${th.ac}"></span>${LANG=='en'?th.ne:th.n}</button>`).join('');
-  B.innerHTML=bar+`<div class="row"><b>${t('themeColor')}</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>${t('similarThreshold')}<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>${t('trash')}</b></div><div class="row"><button data-tr="1">${t('emptyTrashBtn')}</button></div><div class="row"><b>${t('autoUpdate')}</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>${t('autoUpdateLabel')}</label><div class="row"><button data-chk="1">${t('checkNow')}</button><button data-chka="1">${t('checkApk')}</button><button data-rst="1">${t('revertBuiltin')}</button></div><div class="row"><small>${t('build',{n:bldOf(document.head.innerHTML)})}</small></div><div class="row"><a href="#" data-cl="1" style="color:var(--ac,#2e7d5b);text-decoration:underline">${t('changelog')}</a></div>`;
+  B.innerHTML=bar+`<div class="row"><b>${t('themeColor')}</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>${t('similarThreshold')}<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>${t('trash')}</b></div><div class="row"><button data-tr="1">${t('emptyTrashBtn')}</button></div><div class="row"><b>${t('autoUpdate')}</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>${t('autoUpdateLabel')}</label><div class="row"><button data-chk="1">${t('checkNow')}</button><button data-chka="1">${t('checkApk')}</button><button data-rst="1">${t('revertBuiltin')}</button></div><div class="row"><small>${t('build',{n:bldOf(document.head.innerHTML)})}</small><a href="#" data-cl="1" style="margin-left:14px;color:var(--ac,#2e7d5b);text-decoration:underline">${t('changelog')}</a></div>`;
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
 ['2026-12-16','APK ver9','ファイル選択画面の候補にNamaPickが出るようになりました'],
+['2026-12-16','ビルド38','更新履歴リンクの位置と閉じるボタンを改善しました'],
 ['2026-12-16','ビルド37','設定に更新履歴を追加しました'],
 ['2026-12-16','ビルド36','英語表示に対応しました'],
 ['2026-12-13','APK ver8／ビルド35','APK更新の進捗表示を改善しました'],
