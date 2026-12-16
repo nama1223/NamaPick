@@ -17,6 +17,7 @@ import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.util.LruCache;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -29,6 +30,7 @@ public class PickActivity extends Activity {
     private final Set<Integer> selected = new LinkedHashSet<>();
     private Button okBtn;
     private boolean allowMultiple = false;
+    private final LruCache<String, Bitmap> thumbs = new LruCache<>(64);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,9 +63,14 @@ public class PickActivity extends Activity {
                 iv.setPadding(selected.contains(i) ? 10 : 0, selected.contains(i) ? 10 : 0,
                               selected.contains(i) ? 10 : 0, selected.contains(i) ? 10 : 0);
                 iv.setBackgroundColor(selected.contains(i) ? 0xFF2E7D5B : 0x00000000);
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inSampleSize = 8;
-                Bitmap b = BitmapFactory.decodeFile(files.get(i).getAbsolutePath(), o);
+                String path = files.get(i).getAbsolutePath();
+                Bitmap b = thumbs.get(path);
+                if (b == null) {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = 16;
+                    b = BitmapFactory.decodeFile(path, o);
+                    if (b != null) thumbs.put(path, b);
+                }
                 iv.setImageBitmap(b);
                 return iv;
             }
@@ -85,6 +92,12 @@ public class PickActivity extends Activity {
             okBtn = new Button(this);
             okBtn.setText("選択を送信（0枚）");
             okBtn.setEnabled(false);
+            okBtn.setTextSize(18);
+            okBtn.setPadding(24, 36, 24, 36);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(16, 12, 16, 72);
+            okBtn.setLayoutParams(lp);
             okBtn.setOnClickListener(v -> {
                 List<File> chosen = new ArrayList<>();
                 for (int i : selected) chosen.add(files.get(i));
