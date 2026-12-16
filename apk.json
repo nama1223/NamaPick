@@ -1,7 +1,7 @@
 {
- "code": 9,
- "name": "9.0",
- "notes": "ファイル選択画面の候補にNamaPickが出るようになりました",
- "sha256": "9df769dc16c8850eacfd8b30d2378a09803c83cd509963624a31391f34c45292",
- "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v9/NamaPick.apk"
+ "code": 10,
+ "name": "10.0",
+ "notes": "画像選択でNamaPick自身の選択画面が開くようになりました（複数選択対応）",
+ "sha256": "b5db606d61386a6853096652007feb1463e6dfdc8ac5544315abb4120bd4adbd",
+ "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v10/NamaPick.apk"
 }
