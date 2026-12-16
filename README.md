@@ -1,3 +1,5 @@
+[日本語](README.md) | [English](README.en.md)
+
 # NamaPick
 
 端末内の画像をフォルダ単位で見て、選んで、他のアプリへ渡すための Android ギャラリーアプリ。

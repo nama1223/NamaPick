@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="35">
+<meta name="app-build" content="36">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -117,24 +117,144 @@ button{touch-action:manipulation}
 .darm.fix{position:fixed;top:calc(64px + env(safe-area-inset-top));z-index:30;white-space:normal;min-width:min(78vw,340px)}
 .ic.arm,button.arm{background:#ffffff2e;border-radius:8px}
 .trow small{display:block}
+#langsw{display:flex;background:#000b;border-radius:18px;padding:2px;flex:none}
+#langsw button{border:0;background:none;border-radius:15px;padding:5px 12px;color:var(--dim);font-size:13px}
+#langsw button.on{background:var(--ac);color:#08261c;font-weight:700}
 </style>
 <link rel="stylesheet" href="https://nama1223.github.io/NamaPick/tutorial/nama-tutorial.css?v=27">
 </head>
 <body>
-<div id="app"><div class="hd" id="mh"><span id="ttl"></span><button id="hs">🔍</button><button id="hn" hidden>＋</button><button class="pri" id="hb" hidden>整頓</button></div><div class="hd" id="sbar" hidden><button id="sx">✕</button><span id="sn">0件選択</span><button id="sa">この日を全選択</button><button id="ss">似た画像</button><button id="sdl">🗑</button></div><div id="bw"><div id="body"></div><div id="zb" hidden><button data-m="y">年</button><button data-m="m">月</button><button data-m="d">日</button></div></div><div id="tabs"></div></div>
+<div id="app"><div class="hd" id="mh"><span id="ttl"></span><div id="langsw" hidden><button data-lang="ja">JP</button><button data-lang="en">EN</button></div><button id="hs">🔍</button><button id="hn" hidden>＋</button><button class="pri" id="hb" hidden>整頓</button></div><div class="hd" id="sbar" hidden><button id="sx">✕</button><span id="sn">0件選択</span><button id="sa">この日を全選択</button><button id="ss">似た画像</button><button id="sdl">🗑</button></div><div id="bw"><div id="body"></div><div id="zb" hidden><button data-m="y">年</button><button data-m="m">月</button><button data-m="d">日</button></div></div><div id="tabs"></div></div>
 <script>
 const P=Capacitor.Plugins.Sorter,$=s=>document.querySelector(s),B=$('#body');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cfg=JSON.parse(localStorage.cfg||'null')||{slots:Array.from({length:16},()=>({n:'',p:''})),hold:['保留1','保留2','保留3'],marks:{}};
 const save=()=>localStorage.cfg=JSON.stringify(cfg);
+/* 言語（JP/EN。設定画面ヘッダーで切替、cfg.lang に保存） */
+let LANG=cfg.lang=='en'?'en':'ja';
+const I18N={
+ja:{tabRecent:'最新',tabFolders:'フォルダ',tabSort:'整頓',tabSettings:'設定',sortBtn:'整頓',
+ selectedCount:'{n}件選択',selectDay:'この日を全選択',similar:'似た画像',year:'年',month:'月',day:'日',
+ exitQ:'アプリを終了しますか？',exit:'終了する',loading:'読み込み中…',unpin:'固定を外す',pin:'上に固定',
+ chooseSortFolder:'整頓するフォルダを選んでください',latestImages:'最新の画像',allStorageNewest:'全ストレージ・新しい順',
+ hold:'保留',allFolders:'全フォルダ',tree:'ツリー',hideZero:'0枚を隠す',
+ nameAsc:'五十音順',nameDesc:'五十音の逆順',newest:'新しい順',oldest:'古い順',most:'多い順',fewest:'少ない順',
+ byName:'名前順',byModified:'更新日時順',byCount:'枚数順',byDate:'日時順',bySize:'サイズ順',
+ foldersCount:'{n}個のフォルダ',trash:'ゴミ箱',moveToTrash:'ゴミ箱へ移動',markHold:'🔖{name}を付ける',
+ moveToSlot:'「{name}」へ移動',slotDefault:'仕分け先',undo:'↶ 戻す',share:'⤴ 共有',del:'🗑 削除',
+ info:'ℹ 情報',editBtn:'✎ 編集',print:'🖨 印刷',noImages:'画像はありません',
+ secBack30:'«30秒',secBack10:'«10秒',secFwd10:'10秒»',secFwd30:'30秒»',sec:'{n}秒',
+ releaseDown:'⬇ 離すと',releaseUp:'⬆ 離すと',delAgain:'もう一度 🗑 を押すとゴミ箱へ移動します',
+ inSec:'あと {n} 秒',notForVideo:'動画では使えません',rotating:'回転中…',rename:'名前を変更',
+ fileInfo:'ファイル情報',name:'名前',location:'場所',size:'サイズ',modified:'更新日時',resolution:'解像度',
+ duration:'長さ',close:'閉じる',edit:'編集',rotate90:'90°回転',openInEditor:'編集アプリで開く',
+ reading:'読み取り中…',qrNotFound:'QRコードが見つかりませんでした',qrCode:'QRコード',copy:'コピー',
+ copied:'コピーしました',open:'開く',cannotMove:'移動できません: {e}',cannotUndo:'戻せません: {e}',
+ chooseDestFolder:'保存先フォルダを選択',decide:'決定',newFolderName:'新しいフォルダ名',create:'作成',
+ pickFoldersTitle:'フォルダをまとめて選択',decideN:'決定（{n}件）',noFolderSelected:'フォルダが選ばれていません',
+ thisFolder:'（このフォルダ自体）',none:'なし',swipeDest:'スワイプの行き先',cancel:'キャンセル',
+ selectFirst:'先に画像を選択してください',dayDeselected:'この日の選択を解除しました',
+ daySelected:'この日の{n}件を選択しました',videoExcluded:'動画は対象外です',
+ similarDeselected:'似た画像の選択を解除しました',similarSearching:'似た画像を探しています…',
+ analyzeFailed:'解析できませんでした',similarAdded:'{n}件を追加しました（もう一度押すと解除）',
+ similarNone:'似た画像はありません',delSelAgain:'もう一度 🗑 を押すと<br>{n}件をゴミ箱へ移動します',
+ moving:'移動中…',movedToTrash:'{n}件をゴミ箱へ移動しました',change:'変更',clear:'クリア',
+ restoreName:'元の名前に戻す',searchPlaceholder:'ファイル・フォルダ名で検索',folderName:'フォルダ名',
+ fileName:'ファイル名',imgVid:'画像＋動画',images:'画像',videos:'動画',allScope:'全体',
+ currentFolder:'今のフォルダ',searchHistory:'検索履歴',delete:'削除',clearHistory:'履歴を全消去',
+ chooseTarget:'対象を選んでください',searching:'検索中…',searchFailed:'検索に失敗しました',
+ foldersHead:'フォルダ',filesHead:'ファイル',largest:'大きい順',smallest:'小さい順',notFound:'見つかりません',
+ created:'作成しました',createFailed:'作成できません',chooseCreateIn:'作成先を選択',
+ notSet:'未設定',emptyBtn:'空',sortTab:'仕分け',otherTab:'その他',destinations:'仕分け先',
+ addSlot:'＋ 枠を追加',addFoldersBulk:'フォルダをまとめて追加',holdNames:'保留の名前',
+ swipeDestSort:'スワイプの行き先（整頓中）',swipeUp:'上スワイプ',swipeDown:'下スワイプ',
+ keepLastFolder:'保存先の選択を前回の場所から開く',themeColor:'テーマカラー',
+ similarThreshold:'似た画像の判定（左：厳しい／右：ゆるい）',emptyTrashBtn:'ゴミ箱を空にする',
+ autoUpdate:'自動更新',autoUpdateLabel:'起動時にオンラインなら自動で更新を確認する',
+ checkNow:'今すぐ更新を確認',checkApk:'APKの更新を確認',revertBuiltin:'内蔵版に戻す',build:'ビルド {n}',
+ emptyTrashN:'ゴミ箱を空にする（{n}件）',lastSlot:'最後の1枠は消せません',
+ deleteSlotQ:'仕分け先「{name}」の枠を削除しますか？',noName:'（名前なし）',
+ registeredN:'{n}件を登録しました',registeredSkip:'（登録済みの{n}件は除きました）',
+ allRegistered:'選んだフォルダは全部登録済みでした',trashEmpty:'ゴミ箱は空です',
+ emptyTrashQ:'ゴミ箱の画像{n}件を完全に削除します。元に戻せません。よろしいですか？',
+ deletePermanently:'完全に削除',deletedN:'{n}件を削除しました',
+ updCheckFailed:'更新を確認できません（オフラインなど）',upToDate:'最新です（ビルド{n}）',
+ updFetchedQ:'更新（ビルド{n}）を取得しました。今すぐ再読み込みしますか？',reload:'再読み込み',
+ updFetchedLater:'更新を取得しました。次回起動時に反映されます',
+ apkCheckFailed:'APKの更新を確認できません（オフラインなど）',apkUpToDate:'APKは最新です（ver{n}）',
+ apkDownloading:'APKをダウンロード中です',
+ apkNewQ:'アプリ本体の新しい版（ver{n}）があります。{notes}\nダウンロードして更新しますか？',
+ updateBtn:'更新する',downloading:'ダウンロード中… {n}%',dlDone:'ダウンロード完了。更新画面を開きます',
+ cannotUpdate:'更新できません: {e}',buildUpdated:'ビルド{n}に更新しました',buildSwitched:'ビルド{n}に切り替えしました',
+ accessMsg:'「すべてのファイルへのアクセス」を許可してください',openPermSettings:'許可画面を開く'},
+en:{tabRecent:'Recent',tabFolders:'Folders',tabSort:'Sort',tabSettings:'Settings',sortBtn:'Sort',
+ selectedCount:'{n} selected',selectDay:'Select this day',similar:'Similar',year:'Year',month:'Month',day:'Day',
+ exitQ:'Exit the app?',exit:'Exit',loading:'Loading…',unpin:'Unpin',pin:'Pin to top',
+ chooseSortFolder:'Choose a folder to sort',latestImages:'Latest images',allStorageNewest:'All storage, newest first',
+ hold:'Hold',allFolders:'All folders',tree:'Tree',hideZero:'Hide empty',
+ nameAsc:'A–Z',nameDesc:'Z–A',newest:'Newest first',oldest:'Oldest first',most:'Most first',fewest:'Fewest first',
+ byName:'Name',byModified:'Modified',byCount:'Count',byDate:'Date',bySize:'Size',
+ foldersCount:'{n} folders',trash:'Trash',moveToTrash:'Move to trash',markHold:'🔖Mark as {name}',
+ moveToSlot:'Move to “{name}”',slotDefault:'Destination',undo:'↶ Undo',share:'⤴ Share',del:'🗑 Delete',
+ info:'ℹ Info',editBtn:'✎ Edit',print:'🖨 Print',noImages:'No images',
+ secBack30:'«30s',secBack10:'«10s',secFwd10:'10s»',secFwd30:'30s»',sec:'{n}s',
+ releaseDown:'⬇ Release to ',releaseUp:'⬆ Release to ',delAgain:'Tap 🗑 again to move to trash',
+ inSec:'{n}s left',notForVideo:'Not available for videos',rotating:'Rotating…',rename:'Rename',
+ fileInfo:'File info',name:'Name',location:'Location',size:'Size',modified:'Modified',resolution:'Resolution',
+ duration:'Duration',close:'Close',edit:'Edit',rotate90:'Rotate 90°',openInEditor:'Open in editor app',
+ reading:'Reading…',qrNotFound:'No QR code found',qrCode:'QR code',copy:'Copy',
+ copied:'Copied',open:'Open',cannotMove:'Could not move: {e}',cannotUndo:'Could not undo: {e}',
+ chooseDestFolder:'Choose destination folder',decide:'Select',newFolderName:'New folder name',create:'Create',
+ pickFoldersTitle:'Select folders',decideN:'Select ({n})',noFolderSelected:'No folder selected',
+ thisFolder:'(This folder itself)',none:'None',swipeDest:'Swipe destination',cancel:'Cancel',
+ selectFirst:'Select an image first',dayDeselected:'Deselected this day',
+ daySelected:'Selected {n} from this day',videoExcluded:'Videos are not included',
+ similarDeselected:'Deselected similar images',similarSearching:'Searching for similar images…',
+ analyzeFailed:'Could not analyze',similarAdded:'Added {n} (tap again to deselect)',
+ similarNone:'No similar images',delSelAgain:'Tap 🗑 again to move<br>{n} items to trash',
+ moving:'Moving…',movedToTrash:'Moved {n} to trash',change:'Change',clear:'Clear',
+ restoreName:'Restore original name',searchPlaceholder:'Search file / folder names',folderName:'Folder name',
+ fileName:'File name',imgVid:'Images + videos',images:'Images',videos:'Videos',allScope:'Everywhere',
+ currentFolder:'Current folder',searchHistory:'Search history',delete:'Delete',clearHistory:'Clear history',
+ chooseTarget:'Select a search target',searching:'Searching…',searchFailed:'Search failed',
+ foldersHead:'Folders',filesHead:'Files',largest:'Largest first',smallest:'Smallest first',notFound:'No results',
+ created:'Created',createFailed:'Could not create',chooseCreateIn:'Choose where to create',
+ notSet:'Not set',emptyBtn:'Clear',sortTab:'Sorting',otherTab:'Other',destinations:'Destinations',
+ addSlot:'＋ Add slot',addFoldersBulk:'Add folders in bulk',holdNames:'Hold names',
+ swipeDestSort:'Swipe destinations (while sorting)',swipeUp:'Swipe up',swipeDown:'Swipe down',
+ keepLastFolder:'Open destination picker at the last location',themeColor:'Theme color',
+ similarThreshold:'Similar-image match (left: strict / right: loose)',emptyTrashBtn:'Empty trash',
+ autoUpdate:'Auto-update',autoUpdateLabel:'Check for updates on launch when online',
+ checkNow:'Check for updates now',checkApk:'Check for APK update',revertBuiltin:'Revert to built-in version',build:'Build {n}',
+ emptyTrashN:'Empty trash ({n})',lastSlot:'The last slot cannot be deleted',
+ deleteSlotQ:'Delete the destination slot “{name}”?',noName:'(no name)',
+ registeredN:'Registered {n} folders',registeredSkip:' (excluding {n} already registered)',
+ allRegistered:'All selected folders were already registered',trashEmpty:'Trash is empty',
+ emptyTrashQ:'Permanently delete {n} images in the trash? This cannot be undone.',
+ deletePermanently:'Delete permanently',deletedN:'Deleted {n}',
+ updCheckFailed:'Could not check for updates (offline?)',upToDate:'Up to date (build {n})',
+ updFetchedQ:'Update (build {n}) downloaded. Reload now?',reload:'Reload',
+ updFetchedLater:'Update downloaded. It will apply on next launch',
+ apkCheckFailed:'Could not check for APK update (offline?)',apkUpToDate:'APK is up to date (ver {n})',
+ apkDownloading:'APK is downloading',
+ apkNewQ:'A new version of the app (ver {n}) is available.{notes}\nDownload and update?',
+ updateBtn:'Update',downloading:'Downloading… {n}%',dlDone:'Download complete. Opening the update screen',
+ cannotUpdate:'Could not update: {e}',buildUpdated:'Updated to build {n}',buildSwitched:'Switched to build {n}',
+ accessMsg:'Please allow “All files access”',openPermSettings:'Open permission settings'}};
+const t=(k,v)=>{let s=I18N[LANG][k]??I18N.ja[k]??k;if(v)for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s};
+const cnt=n=>LANG=='en'?n+(n==1?' item':' items'):n+'枚';
+/* 保留名は利用者データ。既定名（保留1等）のままなら表示だけ言語に合わせる */
+const holdName=i=>cfg.hold[i]=='保留'+(i+1)?t('hold')+(LANG=='en'?' ':'')+(i+1):cfg.hold[i];
+const loc=()=>LANG=='en'?'en':'ja';
+
 /* テーマカラー（アクセント＋背景系をまとめて切替） */
 const THEMES={
- midori:{n:'みどり',ac:'#6cc4a1',bg:'#15181d',sf:'#1e232a',ln:'#2d343d',tx:'#e9ecef',dim:'#8d96a1',ovtx:'#e9ecef'},
- ao:{n:'あお',ac:'#5ea8ff',bg:'#0d1524',sf:'#16233c',ln:'#27395c',tx:'#e9edf5',dim:'#8d99ad',ovtx:'#e9edf5'},
- yugata:{n:'ゆうがた',ac:'#ff9f43',bg:'#1f130c',sf:'#2e1c10',ln:'#453322',tx:'#f5ede4',dim:'#ab9c8a',ovtx:'#f5ede4'},
- sora:{n:'そら',ac:'#2b7de0',bg:'#e8f1fb',sf:'#ffffff',ln:'#c9dcef',tx:'#16283f',dim:'#5b718c',ovtx:'#f4f8fc'},
- momo:{n:'もも',ac:'#e04f8d',bg:'#fbf0f3',sf:'#ffffff',ln:'#eed3dd',tx:'#33222b',dim:'#96707f',ovtx:'#fdf4f8'},
- akarui:{n:'あかるい',ac:'#0da678',bg:'#eef0f2',sf:'#ffffff',ln:'#d3d8de',tx:'#1d2530',dim:'#6a7482',ovtx:'#f4f6f8'}};
+ midori:{n:'みどり',ne:'Green',ac:'#6cc4a1',bg:'#15181d',sf:'#1e232a',ln:'#2d343d',tx:'#e9ecef',dim:'#8d96a1',ovtx:'#e9ecef'},
+ ao:{n:'あお',ne:'Blue',ac:'#5ea8ff',bg:'#0d1524',sf:'#16233c',ln:'#27395c',tx:'#e9edf5',dim:'#8d99ad',ovtx:'#e9edf5'},
+ yugata:{n:'ゆうがた',ne:'Sunset',ac:'#ff9f43',bg:'#1f130c',sf:'#2e1c10',ln:'#453322',tx:'#f5ede4',dim:'#ab9c8a',ovtx:'#f5ede4'},
+ sora:{n:'そら',ne:'Sky',ac:'#2b7de0',bg:'#e8f1fb',sf:'#ffffff',ln:'#c9dcef',tx:'#16283f',dim:'#5b718c',ovtx:'#f4f8fc'},
+ momo:{n:'もも',ne:'Pink',ac:'#e04f8d',bg:'#fbf0f3',sf:'#ffffff',ln:'#eed3dd',tx:'#33222b',dim:'#96707f',ovtx:'#fdf4f8'},
+ akarui:{n:'あかるい',ne:'Bright',ac:'#0da678',bg:'#eef0f2',sf:'#ffffff',ln:'#d3d8de',tx:'#1d2530',dim:'#6a7482',ovtx:'#f4f6f8'}};
 function applyTheme(){if(cfg.theme&&!THEMES[cfg.theme])cfg.theme='midori';const t=THEMES[cfg.theme]||THEMES.midori,r=document.documentElement.style;
  for(const k of['ac','bg','sf','ln','tx','dim','ovtx'])r.setProperty('--'+k,t[k])}
 applyTheme();
@@ -156,14 +276,23 @@ const toast=(m,ms=1800,bt)=>{const d=document.createElement('div');d.className='
 const L=[];
 const back=()=>{const f=L.pop();f&&f()};
 function layer(el,onClose){el.className+=' lay';document.body.append(el);L.push(()=>{el.remove();onClose&&onClose()})}
-window.onBack=()=>{if(L.length)back();else if(SEL.on)setSel(false);else confirmDlg('アプリを終了しますか？','終了する').then(v=>{if(v)P.exit()})};
+window.onBack=()=>{if(L.length)back();else if(SEL.on)setSel(false);else confirmDlg(t('exitQ'),t('exit')).then(v=>{if(v)P.exit()})};
 
 /* タブ */
-const T={recent:['最新',recent],dir:['フォルダ',()=>folders(0)],sort:['整頓',()=>folders(1)],set:['設定',settings]};
-$('#tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}">${v[0]}</button>`).join('');
+const T={recent:['tabRecent',recent],dir:['tabFolders',()=>folders(0)],sort:['tabSort',()=>folders(1)],set:['tabSettings',settings]};
+function renderTabs(){$('#tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}" class="${k==curTab?'on':''}">${k=='set'?'⚙️ ':''}${t(v[0])}</button>`).join('')}
+renderTabs();
+function applyLang(){document.documentElement.lang=LANG;renderTabs();
+ $('#hb').textContent=t('sortBtn');$('#sn').textContent=t('selectedCount',{n:SEL.set.size});$('#sa').textContent=t('selectDay');$('#ss').textContent=t('similar');
+ document.querySelectorAll('#zb button').forEach(b=>b.textContent=t({y:'year',m:'month',d:'day'}[b.dataset.m]));
+ document.querySelectorAll('#langsw button').forEach(b=>b.classList.toggle('on',b.dataset.lang==LANG));
+ if(curTab)$('#ttl').textContent=t(T[curTab][0])}
+function setLang(l){if(l==LANG)return;LANG=l;cfg.lang=l;save();applyLang();
+ if(ready&&curTab){const st=B.scrollTop;show(curTab);B.scrollTop=st}}
+$('#langsw').onclick=e=>{const l=e.target.dataset.lang;l&&setLang(l)};
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;t&&ready&&show(t)};
-function show(t){if(SEL.on)setSel(false);curTab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
- $('#ttl').textContent=T[t][0];$('#hb').hidden=t!='recent';$('#hn').hidden=t!='dir';$('#zb').hidden=t!='recent';B.onclick=B.oninput=B.onpointerdown=B.onpointermove=B.onpointerup=B.onpointercancel=null;B.scrollTop=0;T[t][1]()}
+function show(tb){if(SEL.on)setSel(false);curTab=tb;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tb));
+ $('#ttl').textContent=t(T[tb][0]);$('#langsw').hidden=tb!='set';$('#hb').hidden=tb!='recent';$('#hn').hidden=tb!='dir';$('#zb').hidden=tb!='recent';B.onclick=B.oninput=B.onpointerdown=B.onpointermove=B.onpointerup=B.onpointercancel=null;B.scrollTop=0;T[tb][1]()}
 
 /* サムネイル付きグリッド */
 const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;obs.unobserve(e.target);
@@ -173,16 +302,19 @@ const obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)retur
  P.thumb(isVid?{p,s:256}:{p,s:256,sq:true}).then(r=>set(r.p||p),()=>set(p))}),{rootMargin:'400px'});
 function grid(items,open){const g=document.createElement('div');g.className='grid';
  items.forEach((it,i)=>{const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.onclick=()=>open(i);
-  let h='';const m=cfg.marks[it.p];if(m)h+=`<b class="hb">${esc(cfg.hold[m-1])}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});return g}
+  let h='';const m=cfg.marks[it.p];if(m)h+=`<b class="hb">${esc(holdName(m-1))}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});return g}
 
 /* 最新 */
 const RS={items:[],next:0,end:false,busy:0,mode:'d'},CN={d:4,m:7,y:14};
 const fmtD=ms=>{if(!ms)return'0:00';const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const dkey=(t,m)=>{const d=new Date(t),y=d.getFullYear(),py=y==new Date().getFullYear()?'':y+'年';
+const dkey=(tt,m)=>{const d=new Date(tt),y=d.getFullYear(),cy=y==new Date().getFullYear();
+ if(LANG=='en'){const mon=d.toLocaleString('en-US',{month:'short'});
+  return m=='y'?String(y):m=='m'?`${mon} ${y}`:`${mon} ${d.getDate()}${cy?'':', '+y}`}
+ const py=cy?'':y+'年';
  return m=='y'?y+'年':m=='m'?`${y}年${d.getMonth()+1}月`:`${py}${d.getMonth()+1}月${d.getDate()}日`};
 const sob=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))more()},{rootMargin:'1500px'});
 async function recent(){RS.items=[];RS.next=0;RS.end=false;
- B.replaceChildren(Object.assign(document.createElement('div'),{className:'msg',textContent:'読み込み中…'}));
+ B.replaceChildren(Object.assign(document.createElement('div'),{className:'msg',textContent:t('loading')}));
  let lpT,lpX=0,lpY=0;
  B.onpointerdown=e=>{const c=e.target.closest('.cell');if(!c||RS.mode!='d')return;lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);
   lpT=setTimeout(()=>{lpT=-1;navigator.vibrate&&navigator.vibrate(20);if(!SEL.on)setSel(true);toggle(c.dataset.p,true)},450)};
@@ -203,8 +335,8 @@ function drawRecent(){if(curTab!='recent')return;
  RS.items.forEach((it,i)=>{const k=dkey(it.t,m);
   if(k!=key){key=k;const h=document.createElement('div');h.className='dh';h.textContent=k;g=document.createElement('div');g.className='grid c'+CN[m];w.append(h,g)}
   const d=document.createElement('div');d.className='cell';d.dataset.p=it.p;d.dataset.i=i;if(SEL.set.has(it.p))d.classList.add('on');
-  let h='';const mk=cfg.marks[it.p];if(mk)h+=`<b class="hb">${esc(cfg.hold[mk-1])}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});
- if(!RS.end){const e=document.createElement('div');e.className='msg';e.textContent='読み込み中…';w.append(e);sob.observe(e)}
+  let h='';const mk=cfg.marks[it.p];if(mk)h+=`<b class="hb">${esc(holdName(mk-1))}</b>`;if(it.v)h+=`<b class="vb">▶ ${fmtD(it.d)}</b>`;if(h)d.innerHTML=h;g.append(d);obs.observe(d)});
+ if(!RS.end){const e=document.createElement('div');e.className='msg';e.textContent=t('loading');w.append(e);sob.observe(e)}
  B.replaceChildren(w);B.scrollTop=st}
 function setMode(m,i){
  if(i==null){const t=B.getBoundingClientRect().top,c=[...B.querySelectorAll('.cell')].find(c=>c.getBoundingClientRect().top>=t);i=c?+c.dataset.i:0}
@@ -225,11 +357,12 @@ async function dirList(){if(DIR.list&&Date.now()-DIR.at<30000)return DIR.list;
  const r=await P.folders();DIR.list=r.items;DIR.at=Date.now();r.items.forEach(f=>{if(f.mt)DIR.mt[f.p]=f.mt});return r.items}
 async function dirMtime(p){if(DIR.mt[p]!=null)return DIR.mt[p];
  const items=(await P.imgs({p})).items;let m=0;items.forEach(i=>{if(i.t>m)m=i.t});return DIR.mt[p]=m}
-const dirDate=m=>{if(!m)return'';const d=new Date(m);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const dirDate=m=>{if(!m)return'';const d=new Date(m),hm=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+ return LANG=='en'?`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()} ${hm}`:`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${hm}`};
 function dirSorted(items){const so=cfg.dirSort||{k:'name',d:1},a=[...items];
- if(so.k=='count')a.sort((x,y)=>x.n-y.n||base(x.p).localeCompare(base(y.p),'ja'));
+ if(so.k=='count')a.sort((x,y)=>x.n-y.n||base(x.p).localeCompare(base(y.p),loc()));
  else if(so.k=='time')a.sort((x,y)=>(DIR.mt[x.p]||0)-(DIR.mt[y.p]||0));
- else a.sort((x,y)=>base(x.p).localeCompare(base(y.p),'ja')||x.p.localeCompare(y.p));
+ else a.sort((x,y)=>base(x.p).localeCompare(base(y.p),loc())||x.p.localeCompare(y.p));
  return so.d<0?a.reverse():a}
 function dirTree(items){
  const roots=vols.map(v=>({p:v.path,name:v.label,vol:1,kids:[],own:0,sum:0}));
@@ -239,7 +372,7 @@ function dirTree(items){
    let nx=cur.kids.find(k=>k.p==p);if(!nx){nx={p,name:seg,kids:[],own:0,sum:0};cur.kids.push(nx)}cur=nx});
   cur.own=f.n;cur.real=f});
  const sum=n=>{n.sum=n.own;n.kids.forEach(k=>n.sum+=sum(k));return n.sum};
- const srt=n=>{n.kids.sort((a,b)=>a.name.localeCompare(b.name,'ja'));n.kids.forEach(srt)};
+ const srt=n=>{n.kids.sort((a,b)=>a.name.localeCompare(b.name,loc()));n.kids.forEach(srt)};
  roots.forEach(r=>{sum(r);srt(r)});return roots}
 async function folders(s){
  const items=await dirList(),h=document.createElement('div');
@@ -247,50 +380,50 @@ async function folders(s){
   const have=new Set(items.map(f=>f.p));items.unshift(...cfg.made.filter(p=>!have.has(p)).map(p=>({p,n:0})))}
  const row=(ic,t,sm,n,f)=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${ic}<b>${esc(t)}</b><small>${esc(sm)}</small></div><i>${n}</i>`;d.onclick=f;h.append(d);return d};
  const pinSet=new Set(cfg.pins||[]);
- const pinBtn=f=>{const b=document.createElement('button');b.className='pinb'+(pinSet.has(f.p)?'':' off');b.textContent='📌';b.title=pinSet.has(f.p)?'固定を外す':'上に固定';
+ const pinBtn=f=>{const b=document.createElement('button');b.className='pinb'+(pinSet.has(f.p)?'':' off');b.textContent='📌';b.title=pinSet.has(f.p)?t('unpin'):t('pin');
   b.onclick=e=>{e.stopPropagation();cfg.pins=cfg.pins||[];
    if(pinSet.has(f.p))cfg.pins=cfg.pins.filter(p=>p!==f.p);else cfg.pins.push(f.p);
    save();folders(s)};return b};
- if(s){h.innerHTML='<div class="row"><small>整頓するフォルダを選んでください</small></div>';
-  row('🕒 ','最新の画像','全ストレージ・新しい順','',()=>sortOf(recentItems));
-  [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length+'枚',()=>sortOf(()=>holdItems(n))));
+ if(s){h.innerHTML=`<div class="row"><small>${t('chooseSortFolder')}</small></div>`;
+  row('🕒 ',t('latestImages'),t('allStorageNewest'),'',()=>sortOf(recentItems));
+  [1,2,3].forEach(n=>row('🔖 ',holdName(n-1),t('hold'),cnt(Object.values(cfg.marks).filter(x=>x==n).length),()=>sortOf(()=>holdItems(n))));
   const ord=[...(cfg.pins||[]).map(p=>items.find(f=>f.p===p)).filter(Boolean),...items.filter(f=>!pinSet.has(f.p))];
-  ord.forEach(f=>row(mk(f.p),base(f.p)+(pinSet.has(f.p)?' 📌':''),rel(f.p),f.n+'枚',()=>sortOf(dirItems(f.p))));
+  ord.forEach(f=>row(mk(f.p),base(f.p)+(pinSet.has(f.p)?' 📌':''),rel(f.p),cnt(f.n),()=>sortOf(dirItems(f.p))));
   B.replaceChildren(h);return}
  /* 閲覧モード：上部にビュー切り替え（全フォルダ／ツリー）。全フォルダ時はソート付き */
  cfg.dirSort=cfg.dirSort||{k:'name',d:1};
  const tree=cfg.dirView=='tree',vis=cfg.hideZero?items.filter(f=>f.n>0):items;
  const bar=document.createElement('div');bar.className='vwrap';
- bar.innerHTML=`<div class="vsw"><button data-v="flat" class="${tree?'':'on'}">全フォルダ</button><button data-v="tree" class="${tree?'on':''}">ツリー</button></div><label class="zchip"><input type="checkbox" id="hz" ${cfg.hideZero?'checked':''}>0枚を隠す</label>`;
+ bar.innerHTML=`<div class="vsw"><button data-v="flat" class="${tree?'':'on'}">${t('allFolders')}</button><button data-v="tree" class="${tree?'on':''}">${t('tree')}</button></div><label class="zchip"><input type="checkbox" id="hz" ${cfg.hideZero?'checked':''}>${t('hideZero')}</label>`;
  bar.querySelector('.vsw').onclick=e=>{const v=e.target.dataset.v;if(!v)return;cfg.dirView=v;save();folders(0)};
  bar.querySelector('#hz').onchange=e=>{cfg.hideZero=e.target.checked;save();folders(0)};
  h.append(bar);
  if(!tree){
-  const so=cfg.dirSort,dl={name:so.d>0?'五十音順':'五十音の逆順',time:so.d<0?'新しい順':'古い順',count:so.d<0?'多い順':'少ない順'};
+  const so=cfg.dirSort,dl={name:so.d>0?t('nameAsc'):t('nameDesc'),time:so.d<0?t('newest'):t('oldest'),count:so.d<0?t('most'):t('fewest')};
   const sb=document.createElement('div');sb.className='srt';
-  sb.innerHTML=`<select id="dsk"><option value="name" ${so.k=='name'?'selected':''}>名前順</option><option value="time" ${so.k=='time'?'selected':''}>更新日時順</option><option value="count" ${so.k=='count'?'selected':''}>枚数順</option></select><button id="dsd">${dl[so.k]}</button>`;
+  sb.innerHTML=`<select id="dsk"><option value="name" ${so.k=='name'?'selected':''}>${t('byName')}</option><option value="time" ${so.k=='time'?'selected':''}>${t('byModified')}</option><option value="count" ${so.k=='count'?'selected':''}>${t('byCount')}</option></select><button id="dsd">${dl[so.k]}</button>`;
   sb.querySelector('#dsk').onchange=e=>{const k=e.target.value;cfg.dirSort={k,d:k=='name'?1:-1};save();folders(0)};
   sb.querySelector('#dsd').onclick=()=>{cfg.dirSort.d*=-1;save();folders(0)};
   h.append(sb)}
- [1,2,3].forEach(n=>row('🔖 ',cfg.hold[n-1],'保留',Object.values(cfg.marks).filter(x=>x==n).length+'枚',
-  ()=>openList(cfg.hold[n-1],()=>holdItems(n))));
+ [1,2,3].forEach(n=>row('🔖 ',holdName(n-1),t('hold'),cnt(Object.values(cfg.marks).filter(x=>x==n).length),
+  ()=>openList(holdName(n-1),()=>holdItems(n))));
  if(tree){
   const roots=dirTree(vis);
   if(!DIR.init){DIR.init=1;roots.forEach(r=>{DIR.open.add(r.p);r.kids.forEach(k=>DIR.open.add(k.p))})}
   const draw=(n,dep)=>{const has=n.kids.length>0,open=DIR.open.has(n.p);
    const d=document.createElement('div');d.className='row trow';d.style.paddingLeft=(14+dep*18)+'px';
-   d.innerHTML=`<span class="tgl">${has?(open?'▼':'▶'):''}</span><div>${n.vol?'':mk(n.p)}<b>${esc(n.name)}</b><small>${n.real?esc(rel(n.p)):has?n.kids.length+'個のフォルダ':''}</small></div><i>${(n.sum||n.own)?(n.sum||n.own)+'枚':''}</i>`;
+   d.innerHTML=`<span class="tgl">${has?(open?'▼':'▶'):''}</span><div>${n.vol?'':mk(n.p)}<b>${esc(n.name)}</b><small>${n.real?esc(rel(n.p)):has?t('foldersCount',{n:n.kids.length}):''}</small></div><i>${(n.sum||n.own)?cnt(n.sum||n.own):''}</i>`;
    d.onclick=e=>{if(has&&(e.target.classList.contains('tgl')||!n.real)){if(open)DIR.open.delete(n.p);else DIR.open.add(n.p);folders(0)}
     else if(n.real)openList(n.name,dirItems(n.p),n.p)};
    h.append(d);
    if(has&&open)n.kids.forEach(k=>draw(k,dep+1))};
   roots.forEach(r=>draw(r,0));
  }else{
-  const tm=cfg.dirSort.k=='time',tsuf=f=>tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):'読み込み中…'):'';
+  const tm=cfg.dirSort.k=='time',tsuf=f=>tm?' ・ '+(DIR.mt[f.p]?dirDate(DIR.mt[f.p]):t('loading')):'';
   (cfg.pins||[]).map(p=>items.find(f=>f.p===p)).filter(Boolean).forEach(f=>{
-   const d=row('📌 ',base(f.p),rel(f.p)+tsuf(f),f.n+'枚',()=>openList(base(f.p),dirItems(f.p),f.p));d.append(pinBtn(f))});
+   const d=row('📌 ',base(f.p),rel(f.p)+tsuf(f),cnt(f.n),()=>openList(base(f.p),dirItems(f.p),f.p));d.append(pinBtn(f))});
   dirSorted(vis.filter(f=>!pinSet.has(f.p))).forEach(f=>{
-   const d=row(mk(f.p),base(f.p),rel(f.p)+tsuf(f),f.n+'枚',()=>openList(base(f.p),dirItems(f.p),f.p));d.append(pinBtn(f))});
+   const d=row(mk(f.p),base(f.p),rel(f.p)+tsuf(f),cnt(f.n),()=>openList(base(f.p),dirItems(f.p),f.p));d.append(pinBtn(f))});
   if(tm){const need=items.filter(f=>DIR.mt[f.p]==null&&(vis.includes(f)||pinSet.has(f.p)));
    if(need.length)(async()=>{for(let i=0;i<need.length;i+=6){if(curTab!='dir')return;
      await Promise.all(need.slice(i,i+6).map(f=>dirMtime(f.p)))}
@@ -299,17 +432,17 @@ async function folders(s){
  B.replaceChildren(h)}
 
 /* フォルダ内の一覧 */
-function openList(t,load,path){
+function openList(ttl,load,path){
  if(path)lastFolderPath=path;
  const el=document.createElement('div');let items=[];
- el.innerHTML=`<div class="hd"><button class="bk">‹</button><span>${esc(t)}</span><button class="pri sr">整頓</button></div><div class="sc"></div>`;
- el.querySelector('.hd').insertAdjacentHTML('afterend','<div class="srt"><select class="lk"><option value="time">日時順</option><option value="name">名前順</option></select><button class="ld"></button></div>');
+ el.innerHTML=`<div class="hd"><button class="bk">‹</button><span>${esc(ttl)}</span><button class="pri sr">${t('sortBtn')}</button></div><div class="sc"></div>`;
+ el.querySelector('.hd').insertAdjacentHTML('afterend',`<div class="srt"><select class="lk"><option value="time">${t('byDate')}</option><option value="name">${t('byName')}</option></select><button class="ld"></button></div>`);
  const lk=el.querySelector('.lk'),ld=el.querySelector('.ld'),ls=()=>cfg.listSort||{k:'time',d:-1};
- const paint=()=>{lk.value=ls().k;ld.textContent=ls().k=='name'?(ls().d>0?'五十音順':'五十音の逆順'):(ls().d<0?'新しい順':'古い順')};
+ const paint=()=>{lk.value=ls().k;ld.textContent=ls().k=='name'?(ls().d>0?t('nameAsc'):t('nameDesc')):(ls().d<0?t('newest'):t('oldest'))};
  lk.onchange=()=>{cfg.listSort={k:lk.value,d:lk.value=='name'?1:-1};save();paint();draw()};
  ld.onclick=()=>{cfg.listSort={...ls(),d:-ls().d};save();paint();draw()};
  const draw=async()=>{items=await load();const so=ls();
-  items.sort((a,b)=>so.k=='name'?base(a.p).localeCompare(base(b.p),'ja')||a.p.localeCompare(b.p):(a.t||0)-(b.t||0));
+  items.sort((a,b)=>so.k=='name'?base(a.p).localeCompare(base(b.p),loc())||a.p.localeCompare(b.p):(a.t||0)-(b.t||0));
   if(so.d<0)items.reverse();
   el.querySelector('.sc').replaceChildren(grid(items,i=>view(items,i,false,draw)))};
  paint();
@@ -319,9 +452,9 @@ function openList(t,load,path){
 function view(list,idx,sorting,onClose){
  let cur=Math.max(0,Math.min(idx,list.length-1)),x0=null,dx=0,y0=null,dy=0,swipeGo=null;const undo=[];
  const swDest=dr=>dr>0?(cfg.swipeDown??'t'):(cfg.swipeUp??'');
- const swLabel=v=>v=='t'?'ゴミ箱へ移動':v[0]=='h'?`🔖${cfg.hold[+v[1]-1]}を付ける`:`「${cfg.slots[+v.slice(1)]?.n||'仕分け先'}」へ移動`;
+ const swLabel=v=>v=='t'?t('moveToTrash'):v[0]=='h'?t('markHold',{name:holdName(+v[1]-1)}):t('moveToSlot',{name:cfg.slots[+v.slice(1)]?.n||t('slotDefault')});
  const el=document.createElement('div');
- el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?'<button class="un">↶ 戻す</button>':'<button class="ic" data-a="share">⤴ 共有</button><button class="ic" data-a="del">🗑 削除</button>'}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':'<div class="bb"><button class="ic" data-a="info">ℹ 情報</button><button class="ic" data-a="edit">✎ 編集</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">🖨 印刷</button></div>'}`;
+ el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?`<button class="un">${t('undo')}</button>`:`<button class="ic" data-a="share">${t('share')}</button><button class="ic" data-a="del">${t('del')}</button>`}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':`<div class="bb"><button class="ic" data-a="info">${t('info')}</button><button class="ic" data-a="edit">${t('editBtn')}</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">${t('print')}</button></div>`}`;
  let vCleanup=null,curVid=null,curVsk=null,seekDrag=null;
  const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
  let oLock=false;const fsReset=()=>{if(!document.fullscreenElement){oLock=false;if(P.setOrient)P.setOrient({mode:''}).catch(()=>{})}};
@@ -333,11 +466,11 @@ function view(list,idx,sorting,onClose){
   trk.querySelectorAll('video').forEach(v=>{try{v.pause()}catch(e){}});
   trk.style.transition='none';trk.style.transform='';trk.replaceChildren();
   q('.ti').textContent=list.length?`${cur+1} / ${list.length}　${base(list[cur].p)}`:'';
-  if(!list.length){trk.innerHTML='<p class="msg">画像はありません</p>';return}
+  if(!list.length){trk.innerHTML=`<p class="msg">${t('noImages')}</p>`;return}
   const[w,sw,X]=geo();
   for(let k=-2;k<=2;k++){const it=list[cur+k];if(!it)continue;
    const s=document.createElement('div');s.className='sl';s.dataset.k=k;s.style.cssText=`width:${sw}px;left:${w/2-sw/2+k*X}px;transform:scale(${k?R:1})`;
-   s.innerHTML=(it.v?`<video src="${U(it.p)}" playsinline preload="metadata"></video>`+(k==0?`<div class="vp">▶</div><div class="vsk" hidden></div><div class="vui"><button data-v="-30">«30秒</button><button data-v="-10">«10秒</button><button data-v="play">▶</button><button data-v="10">10秒»</button><button data-v="30">30秒»</button><input class="vs" type="range" min="0" max="1000" value="0"><button data-v="fs">⛶</button></div>`:''):`<img src="${U(it.p)}" draggable="false">`)+(cfg.marks[it.p]?`<b class="hb">${esc(cfg.hold[cfg.marks[it.p]-1])}</b>`:'');
+   s.innerHTML=(it.v?`<video src="${U(it.p)}" playsinline preload="metadata"></video>`+(k==0?`<div class="vp">▶</div><div class="vsk" hidden></div><div class="vui"><button data-v="-30">${t('secBack30')}</button><button data-v="-10">${t('secBack10')}</button><button data-v="play">▶</button><button data-v="10">${t('secFwd10')}</button><button data-v="30">${t('secFwd30')}</button><input class="vs" type="range" min="0" max="1000" value="0"><button data-v="fs">⛶</button></div>`:''):`<img src="${U(it.p)}" draggable="false">`)+(cfg.marks[it.p]?`<b class="hb">${esc(holdName(cfg.marks[it.p]-1))}</b>`:'');
    trk.append(s)}
   trk.querySelectorAll('.sl').forEach(sl2=>{const kk=+sl2.dataset.k;if(!kk)return;const it2=list[cur+kk],vv=sl2.querySelector('video');if(it2&&it2.v&&vv)P.thumb({p:it2.p,s:512}).then(r=>{if(r&&r.p)vv.poster=U(r.p)}).catch(()=>{})});
   const vid=trk.querySelector('[data-k="0"] video');curVid=vid||null;curVsk=trk.querySelector('.vsk');
@@ -348,12 +481,12 @@ function view(list,idx,sorting,onClose){
    P.thumb({p:list[cur].p,s:720}).then(r=>{if(r&&r.p)vid.poster=U(r.p)}).catch(()=>{});
    ui.addEventListener('pointerdown',e=>e.stopPropagation());ui.addEventListener('pointermove',e=>e.stopPropagation());ui.addEventListener('pointerup',e=>e.stopPropagation());
    const vsk2=trk.querySelector('.vsk');let vskT=0;const flash=s=>{if(!vsk2)return;vsk2.textContent=s;vsk2.hidden=false;clearTimeout(vskT);vskT=setTimeout(()=>vsk2.hidden=true,900)};
-   const skp=(btn,sgn)=>{let lt=0,done=false;const jump=s=>{vid.currentTime=Math.max(0,Math.min(vid.duration||1e12,vid.currentTime+s));flash((s>0?'+':'-')+Math.abs(s)+'秒');sync()};
+   const skp=(btn,sgn)=>{let lt=0,done=false;const jump=s=>{vid.currentTime=Math.max(0,Math.min(vid.duration||1e12,vid.currentTime+s));flash((s>0?'+':'-')+t('sec',{n:Math.abs(s)}));sync()};
     btn.addEventListener('pointerdown',e=>{e.preventDefault();done=false;lt=setTimeout(()=>{done=true;jump(sgn*30)},450)});
     btn.addEventListener('pointerup',()=>{clearTimeout(lt);if(!done)jump(sgn*10)});
     btn.addEventListener('pointercancel',()=>clearTimeout(lt));btn.addEventListener('click',e=>e.preventDefault())};
-   ui.querySelector('[data-v="-30"]').onclick=()=>{vid.currentTime=Math.max(0,vid.currentTime-30);flash('-30秒');sync()};
-   ui.querySelector('[data-v="30"]').onclick=()=>{vid.currentTime=Math.min(vid.duration||1e12,vid.currentTime+30);flash('+30秒');sync()};
+   ui.querySelector('[data-v="-30"]').onclick=()=>{vid.currentTime=Math.max(0,vid.currentTime-30);flash('-'+t('sec',{n:30}));sync()};
+   ui.querySelector('[data-v="30"]').onclick=()=>{vid.currentTime=Math.min(vid.duration||1e12,vid.currentTime+30);flash('+'+t('sec',{n:30}));sync()};
    skp(ui.querySelector('[data-v="-10"]'),-1);skp(ui.querySelector('[data-v="10"]'),1);
    pb.onclick=()=>{vid.paused?vid.play():vid.pause()};
    vs.oninput=()=>{if(vid.duration)vid.currentTime=vid.duration*vs.value/1000};
@@ -378,7 +511,7 @@ function view(list,idx,sorting,onClose){
    if(sorting&&vd&&v){const s0=trk.querySelector('[data-k="0"]');
     if(s0){s0.style.transition='none';s0.style.transform=`translateY(${dy*0.5}px) scale(1)`}
     const th=q('.thint');
-    if(th){th.hidden=Math.abs(dy)<80;if(!th.hidden)th.textContent=(vd>0?'⬇ 離すと':'⬆ 離すと')+swLabel(v)}return}
+    if(th){th.hidden=Math.abs(dy)<80;if(!th.hidden)th.textContent=(vd>0?t('releaseDown'):t('releaseUp'))+swLabel(v)}return}
    trk.style.transform=`translateX(${dx}px)`;const dr=dx<0?1:-1;scl(list[cur+dr]?Math.min(1,Math.abs(dx)/step()):0,dr)}};
  car.onpointerup=e=>{if(x0==null)return;x0=null;
   if(seekDrag){const sd=seekDrag;seekDrag=null;if(sd.tgt!=null&&curVid){trk.style.transform='';dx=dy=0;curVid.currentTime=sd.tgt;if(curVsk){curVsk.textContent=fmtT(sd.tgt);const el2=curVsk;setTimeout(()=>{if(el2)el2.hidden=true},700)}return}}
@@ -399,22 +532,22 @@ function view(list,idx,sorting,onClose){
   let delUntil=0,delTimer=0,delBusy=0;
   const delBtn=el.querySelector('[data-a="del"]'),dov=document.createElement('div');
   dov.className='darm';dov.hidden=true;
-  dov.innerHTML='<div>もう一度 🗑 を押すとゴミ箱へ移動します</div><div class="db"><i></i></div><div class="dc"></div>';
+  dov.innerHTML=`<div>${t('delAgain')}</div><div class="db"><i></i></div><div class="dc"></div>`;
   el.append(dov);
   disarmDel=()=>{delUntil=0;clearInterval(delTimer);delTimer=0;dov.hidden=true;delBtn.classList.remove('arm')};
   vCleanup=disarmDel;
   const armDel=()=>{delUntil=Date.now()+3000;dov.hidden=false;delBtn.classList.add('arm');clearInterval(delTimer);
    const tick=()=>{const r=delUntil-Date.now();if(r<=0)return disarmDel();
-    dov.querySelector('.dc').textContent='あと '+Math.ceil(r/1000)+' 秒';
+    dov.querySelector('.dc').textContent=t('inSec',{n:Math.ceil(r/1000)});
     dov.querySelector('.db i').style.width=(r/30)+'%'};tick();delTimer=setInterval(tick,100)};
-  const rot=async()=>{const it=cu();if(it.v)return toast('動画では使えません');toast('回転中…');try{await P.rotate({p:it.p,deg:90});ver[it.p]=Date.now();render()}catch(e){er(e)}};
-  const ren=()=>{const it=cu(),o=base(it.p);ask('名前を変更',o,n=>{if(!n||n==o)return;
+  const rot=async()=>{const it=cu();if(it.v)return toast(t('notForVideo'));toast(t('rotating'));try{await P.rotate({p:it.p,deg:90});ver[it.p]=Date.now();render()}catch(e){er(e)}};
+  const ren=()=>{const it=cu(),o=base(it.p);ask(t('rename'),o,n=>{if(!n||n==o)return;
    const nn=/\.[A-Za-z0-9]+$/.test(n)?n:n+o.slice(o.lastIndexOf('.'));
    P.move({src:it.p,dir:it.p.slice(0,it.p.lastIndexOf('/')),name:nn}).then(r=>{
     if(cfg.marks[it.p]){cfg.marks[r.p]=cfg.marks[it.p];delete cfg.marks[it.p];save()}it.p=r.p;render()},er)})};
   const act={
    share:()=>cu()&&P.share({p:cu().p}).catch(er),
-   print:()=>{const it=cu();if(it&&it.v)return toast('動画では使えません');it&&P.print({p:it.p}).catch(er)},
+   print:()=>{const it=cu();if(it&&it.v)return toast(t('notForVideo'));it&&P.print({p:it.p}).catch(er)},
    del:async()=>{const it=cu();if(!it||delBusy)return;
     if(Date.now()>delUntil){armDel();return}
     delBusy=1;disarmDel();
@@ -423,17 +556,17 @@ function view(list,idx,sorting,onClose){
    info:()=>{const it=cu();if(!it)return;const im=trk.querySelector('[data-k="0"] img')||trk.querySelector('[data-k="0"] video'),
     sz=it.s>1048576?(it.s/1048576).toFixed(1)+' MB':Math.round(it.s/1024)+' KB',
     row=(a,b)=>`<tr><td>${a}</td><td>${esc(b)}</td></tr>`;
-    sheet('ファイル情報',`<table>${row('名前',base(it.p))}${row('場所',it.p.slice(0,it.p.lastIndexOf('/')))}${row('サイズ',sz)}${row('更新日時',new Date(it.t).toLocaleString('ja-JP'))}${row('解像度',im?(im.naturalWidth||im.videoWidth)+' × '+(im.naturalHeight||im.videoHeight):'-')}${it.v?row('長さ',fmtD(it.d)):''}</table>`,[['閉じる']])},
-   edit:()=>cu()&&sheet('編集','',[['90°回転',rot],['名前を変更',ren],['編集アプリで開く',()=>P.share({p:cu().p,edit:true}).catch(er)],['閉じる']]),
-   qr:async()=>{const it=cu();if(!it)return;if(it.v)return toast('動画では使えません');const w=toast('読み取り中…',30000,1);let r;
+    sheet(t('fileInfo'),`<table>${row(t('name'),base(it.p))}${row(t('location'),it.p.slice(0,it.p.lastIndexOf('/')))}${row(t('size'),sz)}${row(t('modified'),new Date(it.t).toLocaleString(LANG=='en'?'en-US':'ja-JP'))}${row(t('resolution'),im?(im.naturalWidth||im.videoWidth)+' × '+(im.naturalHeight||im.videoHeight):'-')}${it.v?row(t('duration'),fmtD(it.d)):''}</table>`,[[t('close')]])},
+   edit:()=>cu()&&sheet(t('edit'),'',[[t('rotate90'),rot],[t('rename'),ren],[t('openInEditor'),()=>P.share({p:cu().p,edit:true}).catch(er)],[t('close')]]),
+   qr:async()=>{const it=cu();if(!it)return;if(it.v)return toast(t('notForVideo'));const w=toast(t('reading'),30000,1);let r;
     try{r=(await P.qr({p:it.p})).items}catch(e){w.remove();return er(e,1)}
-    w.remove();if(!r.length)return toast('QRコードが見つかりませんでした',2000,1);
-    const t=r.join('\n'),u=/^https?:\/\//.test(r[0])?r[0]:null;
-    sheet('QRコード',`<div style="white-space:pre-wrap;word-break:break-all">${esc(t)}</div>`,
-     [['コピー',()=>navigator.clipboard.writeText(t).then(()=>toast('コピーしました'))],...(u?[['開く',()=>P.open({url:u}).catch(er)]]:[]),['閉じる']])}};
+    w.remove();if(!r.length)return toast(t('qrNotFound'),2000,1);
+    const qt=r.join('\n'),u=/^https?:\/\//.test(r[0])?r[0]:null;
+    sheet(t('qrCode'),`<div style="white-space:pre-wrap;word-break:break-all">${esc(qt)}</div>`,
+     [[t('copy'),()=>navigator.clipboard.writeText(qt).then(()=>toast(t('copied')))],...(u?[[t('open'),()=>P.open({url:u}).catch(er)]]:[]),[t('close')]])}};
   el.onclick=e=>{const a=e.target.closest('[data-a]');a&&act[a.dataset.a]&&act[a.dataset.a]()}}
  if(sorting){
-  const d=q('.dst'),dr=()=>{d.innerHTML=[1,2,3].map(n=>`<button data-h="${n}" class="h">🔖${esc(cfg.hold[n-1])}</button>`).join('')+'<button data-t="1" class="t">🗑 ゴミ箱</button>'
+  const d=q('.dst'),dr=()=>{d.innerHTML=[1,2,3].map(n=>`<button data-h="${n}" class="h">🔖${esc(holdName(n-1))}</button>`).join('')+`<button data-t="1" class="t">🗑 ${t('trash')}</button>`
    +cfg.slots.map((s,i)=>`<button data-i="${i}" class="${s.p?'':'e'}">${s.p?mk(s.p)+esc(s.n):'＋'}</button>`).join('')};
   let busy=0;
   const fly=b=>{const im=trk.querySelector('[data-k="0"] img');if(!im||!b)return;
@@ -450,7 +583,7 @@ function view(list,idx,sorting,onClose){
   const mv=async(dir,b,extra)=>{const it=list[cur];if(!it||busy)return;busy=1;
    try{const r=await P.move({src:it.p,dir,...extra}),i=list.indexOf(it);undo.push({it,from:it.p,to:r.p,i});delete cfg.marks[it.p];save();
     fly(b);list.splice(i,1);if(i<cur)cur--;if(cur>=list.length)cur=list.length-1;render()}
-   catch(e){toast('移動できません: '+(e.message||e))}
+   catch(e){toast(t('cannotMove',{e:e.message||e}))}
    busy=0};
   const hold=(n,b)=>{const it=list[cur];if(!it||busy)return;undo.push({it,mark:1,prev:cfg.marks[it.p]});cfg.marks[it.p]=n;save();
    fly(b);if(cur<list.length-1)cur++;render()};
@@ -461,7 +594,7 @@ function view(list,idx,sorting,onClose){
   q('.un').onclick=async()=>{const u=undo.pop();if(!u)return;
    if(u.mark){if(u.prev)cfg.marks[u.it.p]=u.prev;else delete cfg.marks[u.it.p];save();cur=list.indexOf(u.it)}
    else{try{const r=await P.move({src:u.to,dir:u.from.slice(0,u.from.lastIndexOf('/')),name:base(u.from)});
-     u.it.p=r.p;list.splice(u.i,0,u.it);cur=u.i}catch(e){toast('戻せません: '+(e.message||e));undo.push(u);return}}
+     u.it.p=r.p;list.splice(u.i,0,u.it);cur=u.i}catch(e){toast(t('cannotUndo',{e:e.message||e}));undo.push(u);return}}
    render()};
   dr()}
  render()}
@@ -499,16 +632,16 @@ function zoom(list,idx,cb){
  im.src=U(list[idx].p)}
 
 /* 保存先フォルダの選択 */
-function pick(done,ttl='保存先フォルダを選択'){
+function pick(done,ttl=t('chooseDestFolder')){
  let path=cfg.keep!==false&&cfg.last&&vol(cfg.last)?cfg.last:'';const el=document.createElement('div');layer(el);
  const crumbs=()=>{const v=vol(path);let a=v.path;return mk(a)+[[v.label,a],...path.slice(a.length).split('/').filter(Boolean).map(n=>[n,a+='/'+n])].map(([n,q],i)=>`<a data-p="${esc(q)}">${i?'/':''}${esc(n)}</a>`).join('')};
  const up=()=>{if(!path)return back();path=vols.some(v=>v.path==path)?'':path.slice(0,path.lastIndexOf('/'));draw()};
  async function draw(){
-  el.innerHTML=`<div class="hd"><button class="bk">‹</button><div class="bc">${path?crumbs():ttl}</div>${path?'<button class="nf">＋</button><button class="pri ok">決定</button>':''}</div><div class="ls"></div>`;
+  el.innerHTML=`<div class="hd"><button class="bk">‹</button><div class="bc">${path?crumbs():ttl}</div>${path?`<button class="nf">＋</button><button class="pri ok">${t('decide')}</button>`:''}</div><div class="ls"></div>`;
   el.querySelector('.bk').onclick=up;
   const bc=el.querySelector('.bc');bc.querySelectorAll('a').forEach(a=>a.onclick=()=>{path=a.dataset.p;draw()});bc.scrollLeft=bc.scrollWidth;
   if(path){el.querySelector('.ok').onclick=()=>{cfg.last=path.slice(0,path.lastIndexOf('/'));save();done(path);back()};
-   el.querySelector('.nf').onclick=()=>ask('新しいフォルダ名','',async n=>{if(!n)return;await P.mkdir({p:path+'/'+n});path+='/'+n;draw()},'作成')}
+   el.querySelector('.nf').onclick=()=>ask(t('newFolderName'),'',async n=>{if(!n)return;await P.mkdir({p:path+'/'+n});path+='/'+n;draw()},t('create'))}
   const items=path?(await P.dirs({p:path})).items.map(n=>[n,path+'/'+n]):vols.map(v=>[v.label,v.path]);
   el.querySelector('.ls').replaceChildren(...items.map(([n,p])=>{const d=document.createElement('div');d.className='row';
    d.innerHTML=`<div>${mk(p)}<b>${esc(n)}</b></div>`;d.onclick=()=>{path=p;draw()};return d}))}
@@ -522,18 +655,18 @@ function pickMulti(done){
  const crumbs=()=>{const v=vol(path);let a=v.path;return mk(a)+[[v.label,a],...path.slice(a.length).split('/').filter(Boolean).map(n=>[n,a+='/'+n])].map(([n,q],i)=>`<a data-p="${esc(q)}">${i?'/':''}${esc(n)}</a>`).join('')};
  const up=()=>{if(!path)return back();path=vols.some(v=>v.path==path)?'':path.slice(0,path.lastIndexOf('/'));draw()};
  async function draw(){
-  el.innerHTML=`<div class="hd"><button class="bk">‹</button><div class="bc">${path?crumbs():'フォルダをまとめて選択'}</div>${path?'<button class="nf">＋</button>':''}<button class="pri ok">決定（${sel.size}件）</button></div><div class="ls"></div>`;
+  el.innerHTML=`<div class="hd"><button class="bk">‹</button><div class="bc">${path?crumbs():t('pickFoldersTitle')}</div>${path?'<button class="nf">＋</button>':''}<button class="pri ok">${t('decideN',{n:sel.size})}</button></div><div class="ls"></div>`;
   el.querySelector('.bk').onclick=up;
   const bc=el.querySelector('.bc');bc.querySelectorAll('a').forEach(a=>a.onclick=()=>{path=a.dataset.p;draw()});bc.scrollLeft=bc.scrollWidth;
-  el.querySelector('.ok').onclick=()=>{if(!sel.size)return toast('フォルダが選ばれていません');cfg.last=path;save();done([...sel.keys()]);back()};
-  if(path)el.querySelector('.nf').onclick=()=>ask('新しいフォルダ名','',async n=>{if(!n)return;await P.mkdir({p:path+'/'+n});draw()},'作成');
+  el.querySelector('.ok').onclick=()=>{if(!sel.size)return toast(t('noFolderSelected'));cfg.last=path;save();done([...sel.keys()]);back()};
+  if(path)el.querySelector('.nf').onclick=()=>ask(t('newFolderName'),'',async n=>{if(!n)return;await P.mkdir({p:path+'/'+n});draw()},t('create'));
   const ls=el.querySelector('.ls'),rows=[];
   const ckBtn=p=>{const b=document.createElement('button');b.className='ckb'+(sel.has(p)?' on':'');b.textContent=sel.has(p)?'☑':'☐';
    b.onclick=e=>{e.stopPropagation();if(sel.has(p))sel.delete(p);else sel.set(p,1);
     b.className='ckb'+(sel.has(p)?' on':'');b.textContent=sel.has(p)?'☑':'☐';
-    el.querySelector('.ok').textContent=`決定（${sel.size}件）`};return b};
+    el.querySelector('.ok').textContent=t('decideN',{n:sel.size})};return b};
   if(path){const d=document.createElement('div');d.className='row';
-   d.innerHTML=`<div><b>（このフォルダ自体）</b><small>${esc(rel(path))}</small></div>`;
+   d.innerHTML=`<div><b>${t('thisFolder')}</b><small>${esc(rel(path))}</small></div>`;
    d.append(ckBtn(path));d.onclick=()=>{const b=d.querySelector('.ckb');b.click()};rows.push(d)}
   const items=path?(await P.dirs({p:path})).items.map(n=>[n,path+'/'+n]):vols.map(v=>[v.label,v.path]);
   items.forEach(([n,p])=>{const d=document.createElement('div');d.className='row';
@@ -542,11 +675,11 @@ function pickMulti(done){
    d.onclick=()=>{path=p;draw()};rows.push(d)});
   ls.replaceChildren(...rows)}
  draw()}
-function destLabel(v){return !v?'なし':v=='t'?'🗑 ゴミ箱':v[0]=='h'?'🔖'+cfg.hold[+v[1]-1]:mk(cfg.slots[+v.slice(1)].p)+esc(cfg.slots[+v.slice(1)].n)}
+function destLabel(v){return !v?t('none'):v=='t'?'🗑 '+t('trash'):v[0]=='h'?'🔖'+esc(holdName(+v[1]-1)):mk(cfg.slots[+v.slice(1)].p)+esc(cfg.slots[+v.slice(1)].n)}
 function pickDest(cur,done){const el=document.createElement('div');el.className='shd';
- const opts=[['','なし'],['t','🗑 ゴミ箱'],...[1,2,3].map(n=>['h'+n,'🔖'+cfg.hold[n-1]]),
+ const opts=[['',t('none')],['t','🗑 '+t('trash')],...[1,2,3].map(n=>['h'+n,'🔖'+esc(holdName(n-1))]),
   ...cfg.slots.map((s,i)=>s.p?['s'+i,mk(s.p)+esc(s.n)]:null).filter(Boolean)];
- el.innerHTML=`<div class="sh"><b>スワイプの行き先</b><div class="sb">${opts.map(([v,l])=>`<button data-v="${v}" style="display:block;width:100%;text-align:left;margin:4px 0;padding:12px">${v==cur?'✓ ':''}${l}</button>`).join('')}</div><div class="sbt"><button class="cn">キャンセル</button></div></div>`;
+ el.innerHTML=`<div class="sh"><b>${t('swipeDest')}</b><div class="sb">${opts.map(([v,l])=>`<button data-v="${v}" style="display:block;width:100%;text-align:left;margin:4px 0;padding:12px">${v==cur?'✓ ':''}${l}</button>`).join('')}</div><div class="sbt"><button class="cn">${t('cancel')}</button></div></div>`;
  layer(el);el.querySelector('.cn').onclick=()=>back();
  el.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{done(b.dataset.v);back()})}
 function addSlotsBulk(paths){
@@ -562,12 +695,12 @@ const tdir=p=>(vol(p)?.path||'/storage/emulated/0')+'/SorterTrash';
 let selDelUntil=0,selDelTimer=0;const selDov=document.createElement('div');
 selDov.className='darm fix';selDov.hidden=true;document.querySelector('#app').append(selDov);
 function disarmSelDel(){selDelUntil=0;clearInterval(selDelTimer);selDelTimer=0;selDov.hidden=true;$('#sdl').classList.remove('arm')}
-function refreshSel(){disarmSelDel();B.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=SEL.set.size+'件選択'}
+function refreshSel(){disarmSelDel();B.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=t('selectedCount',{n:SEL.set.size})}
 function setSel(on){SEL.on=on?1:0;SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;B.classList.toggle('sel',!!on);$('#zb').hidden=!!on||curTab!='recent';refreshSel()}
 function toggle(p,force){if(force===true||!SEL.set.has(p))SEL.set.add(p);else SEL.set.delete(p);SEL.last=p;refreshSel()}
-function selDay(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast('先に画像を選択してください');
+function selDay(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast(t('selectFirst'));
  const day=dkey(it.t,'d'),ps=RS.items.filter(x=>dkey(x.t,'d')==day).map(x=>x.p),all=ps.every(p=>SEL.set.has(p));
- ps.forEach(p=>all?SEL.set.delete(p):SEL.set.add(p));refreshSel();toast(all?'この日の選択を解除しました':`この日の${ps.length}件を選択しました`,1500)}
+ ps.forEach(p=>all?SEL.set.delete(p):SEL.set.add(p));refreshSel();toast(all?t('dayDeselected'):t('daySelected',{n:ps.length}),1500)}
 /* 似た画像：縮小サムネイルの差分ハッシュ(dHash)を比較。対象は選んだ画像と同じ日の画像のみ */
 async function dh(p){if(HC[p])return HC[p];
  const t=(await P.thumb({p,s:256}).catch(()=>({}))).p||p;
@@ -576,38 +709,38 @@ async function dh(p){if(HC[p])return HC[p];
    const c=document.createElement('canvas');c.width=9;c.height=8;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(m,0,0,9,8);
    const d=x.getImageData(0,0,9,8).data,g=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11,h=[];
    for(let r=0;r<8;r++)for(let k=0;k<8;k++)h.push(g(r*9+k)>g(r*9+k+1)?1:0);ok(h)};im.src=U(t)})}
-async function similar(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast('先に画像を選択してください');if(it.v)return toast('動画は対象外です');
- const sm=SEL.sim;if(sm&&sm.ref==it.p&&sm.added.some(p=>SEL.set.has(p))){sm.added.forEach(p=>SEL.set.delete(p));SEL.sim=null;refreshSel();return toast('似た画像の選択を解除しました',2000)}
- const day=dkey(it.t,'d'),cand=RS.items.filter(x=>!x.v&&dkey(x.t,'d')==day),w=toast('似た画像を探しています…',60000),b=await dh(it.p);
- if(!b){w.remove();return toast('解析できませんでした',2000)}
+async function similar(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast(t('selectFirst'));if(it.v)return toast(t('videoExcluded'));
+ const sm=SEL.sim;if(sm&&sm.ref==it.p&&sm.added.some(p=>SEL.set.has(p))){sm.added.forEach(p=>SEL.set.delete(p));SEL.sim=null;refreshSel();return toast(t('similarDeselected'),2000)}
+ const day=dkey(it.t,'d'),cand=RS.items.filter(x=>!x.v&&dkey(x.t,'d')==day),w=toast(t('similarSearching'),60000),b=await dh(it.p);
+ if(!b){w.remove();return toast(t('analyzeFailed'),2000)}
  const add=[];for(let i=0;i<cand.length;i+=8)await Promise.all(cand.slice(i,i+8).map(async x=>{const h=await dh(x.p);
   if(h&&!SEL.set.has(x.p)&&h.reduce((a,v,k)=>a+(v!=b[k]),0)<=(cfg.sim??18)){SEL.set.add(x.p);add.push(x.p)}}));
- w.remove();SEL.sim={ref:it.p,added:add};refreshSel();toast(add.length?`${add.length}件を追加しました（もう一度押すと解除）`:'似た画像はありません',2000)}
+ w.remove();SEL.sim={ref:it.p,added:add};refreshSel();toast(add.length?t('similarAdded',{n:add.length}):t('similarNone'),2000)}
 async function delSel(){const ps=[...SEL.set];if(!ps.length)return;
  if(Date.now()>selDelUntil){selDelUntil=Date.now()+3000;
-  selDov.innerHTML=`<div>もう一度 🗑 を押すと<br>${ps.length}件をゴミ箱へ移動します</div><div class="db"><i></i></div><div class="dc"></div>`;
+  selDov.innerHTML=`<div>${t('delSelAgain',{n:ps.length})}</div><div class="db"><i></i></div><div class="dc"></div>`;
   selDov.hidden=false;$('#sdl').classList.add('arm');clearInterval(selDelTimer);
   const tick=()=>{const r=selDelUntil-Date.now();if(r<=0)return disarmSelDel();
-   selDov.querySelector('.dc').textContent='あと '+Math.ceil(r/1000)+' 秒';
+   selDov.querySelector('.dc').textContent=t('inSec',{n:Math.ceil(r/1000)});
    selDov.querySelector('.db i').style.width=(r/30)+'%'};tick();selDelTimer=setInterval(tick,100);return}
  disarmSelDel();
- const ok=new Set(),w=toast('移動中…',600000);
+ const ok=new Set(),w=toast(t('moving'),600000);
  for(const p of ps){try{await P.move({src:p,dir:tdir(p),nomedia:true});ok.add(p)}catch(e){}}
- w.remove();RS.items=RS.items.filter(x=>!ok.has(x.p));setSel(false);drawRecent();toast(`${ok.size}件をゴミ箱へ移動しました`,2000)}
+ w.remove();RS.items=RS.items.filter(x=>!ok.has(x.p));setSel(false);drawRecent();toast(t('movedToTrash',{n:ok.size}),2000)}
 $('#sx').onclick=()=>setSel(false);$('#sa').onclick=selDay;$('#ss').onclick=similar;$('#sdl').onclick=delSel;
 
 /* 確認ダイアログ（ネイティブconfirmの置き換え。背面タップや戻る操作では false） */
 function confirmDlg(msg,okText='OK'){return new Promise(res=>{let done=0;const fin=v=>{if(!done){done=1;res(v)}};
  const el=document.createElement('div');el.className='shd';
- el.innerHTML=`<div class="sh"><div class="sb">${esc(msg)}</div><div class="sbt"><button class="pri ok">${esc(okText)}</button><button class="cn">キャンセル</button></div></div>`;
+ el.innerHTML=`<div class="sh"><div class="sb">${esc(msg)}</div><div class="sbt"><button class="pri ok">${esc(okText)}</button><button class="cn">${t('cancel')}</button></div></div>`;
  layer(el,()=>fin(false));
  el.querySelector('.ok').onclick=()=>{fin(true);back()};
  el.querySelector('.cn').onclick=()=>back();
  el.onclick=e=>{if(e.target==el)back()}})}
 
 /* 名前入力ダイアログ（現在の名前を表示・クリア・元に戻す） */
-function ask(t,val,ok,okLabel='変更'){const el=document.createElement('div');el.className='shd';
- el.innerHTML=`<div class="sh"><b>${esc(t)}</b><div class="sb"><input class="rn" value="${esc(val)}"></div><div class="sbt"><div style="display:flex;gap:8px"><button class="cl" style="flex:1">クリア</button><button class="rs" style="flex:1">元の名前に戻す</button></div><button class="pri ok">${esc(okLabel)}</button><button class="cn">キャンセル</button></div></div>`;
+function ask(ttl,val,ok,okLabel=t('change')){const el=document.createElement('div');el.className='shd';
+ el.innerHTML=`<div class="sh"><b>${esc(ttl)}</b><div class="sb"><input class="rn" value="${esc(val)}"></div><div class="sbt"><div style="display:flex;gap:8px"><button class="cl" style="flex:1">${t('clear')}</button><button class="rs" style="flex:1">${t('restoreName')}</button></div><button class="pri ok">${esc(okLabel)}</button><button class="cn">${t('cancel')}</button></div></div>`;
  layer(el);const i=el.querySelector('.rn');
  el.querySelector('.cl').onclick=()=>{i.value='';i.focus()};
  el.querySelector('.rs').onclick=()=>{i.value=val;i.focus()};
@@ -617,8 +750,8 @@ function ask(t,val,ok,okLabel='変更'){const el=document.createElement('div');e
  i.focus();const k=val.lastIndexOf('.');i.setSelectionRange(0,k>0?k:val.length)}
 
 /* ボトムシート（メニュー・情報表示用） */
-function sheet(t,body,btns){const el=document.createElement('div');el.className='shd';
- el.innerHTML=`<div class="sh"><b>${esc(t)}</b><div class="sb">${body}</div><div class="sbt">${btns.map((b,i)=>`<button data-i="${i}">${esc(b[0])}</button>`).join('')}</div></div>`;
+function sheet(ttl,body,btns){const el=document.createElement('div');el.className='shd';
+ el.innerHTML=`<div class="sh"><b>${esc(ttl)}</b><div class="sb">${body}</div><div class="sbt">${btns.map((b,i)=>`<button data-i="${i}">${esc(b[0])}</button>`).join('')}</div></div>`;
  layer(el);el.onclick=e=>{const i=e.target.dataset.i;if(e.target==el)back();else if(i!=null){back();const f=btns[i][1];f&&f()}}}
 
 /* ファイル名・フォルダ名検索 */
@@ -626,52 +759,52 @@ function search(){
  const el=document.createElement('div');let tm,sq=0,res=null;
  cfg.searchOpts={inFolder:true,inName:true,types:'all',scope:'all',...(cfg.searchOpts||{})};
  const opts=cfg.searchOpts;cfg.searchHist=cfg.searchHist||[];
- el.innerHTML='<div class="hd"><button class="bk">‹</button><input class="q" placeholder="ファイル・フォルダ名で検索"></div><div class="sopts"></div><div class="sc"></div>';layer(el);
+ el.innerHTML=`<div class="hd"><button class="bk">‹</button><input class="q" placeholder="${t('searchPlaceholder')}"></div><div class="sopts"></div><div class="sc"></div>`;layer(el);
  const q=s=>el.querySelector(s),input=q('.q'),bar=q('.sopts');q('.bk').onclick=back;
  const normalized=s=>Array.from(String(s||'').normalize('NFKC').toLowerCase(),c=>{const n=c.codePointAt(0);return n>=0x3041&&n<=0x3096?String.fromCodePoint(n+0x60):c}).join('');
  const parse=v=>{const terms=[],excl=[];for(const w of v.trim().split(/[\s\u3000]+/).filter(Boolean)){const neg=/^[-－]/.test(w),word=normalized(neg?w.slice(1):w);if(!word)continue;(neg?excl:terms).push(word)}return{terms,excl}};
  const optsSave=()=>{cfg.searchOpts={...opts};save()};
  const button=(label,key,value,group)=>{const b=document.createElement('button');b.textContent=label;b.className=(opts[key]===value?'on':'');b.onclick=()=>{if(group){opts[key]=value;bar.querySelectorAll(`[data-group="${group}"]`).forEach(x=>x.classList.toggle('on',x.dataset.value===value))}else{opts[key]=!opts[key];b.classList.toggle('on',opts[key])}optsSave();run()};b.dataset.group=group||'';b.dataset.value=value;bar.append(b)};
- button('フォルダ名','inFolder',true);button('ファイル名','inName',true);
- for(const [v,l] of [['all','画像＋動画'],['img','画像'],['vid','動画']])button(l,'types',v,'types');
- for(const [v,l] of [['all','全体'],['dir','今のフォルダ']])button(l,'scope',v,'scope');
+ button(t('folderName'),'inFolder',true);button(t('fileName'),'inName',true);
+ for(const [v,l] of [['all',t('imgVid')],['img',t('images')],['vid',t('videos')]])button(l,'types',v,'types');
+ for(const [v,l] of [['all',t('allScope')],['dir',t('currentFolder')]])button(l,'scope',v,'scope');
  const remember=v=>{if(!v.trim())return;cfg.searchHist=[v,...cfg.searchHist.filter(x=>x!==v)].slice(0,10);save()};
- const showHistory=()=>{const sc=q('.sc'),box=document.createElement('div');if(!cfg.searchHist.length){sc.replaceChildren();return}const hd=document.createElement('div');hd.className='dh';hd.textContent='検索履歴';box.append(hd);cfg.searchHist.forEach(v=>{const row=document.createElement('div');row.className='row';row.innerHTML=`<div>${esc(v)}</div><button aria-label="削除">✕</button>`;row.firstChild.onclick=()=>{input.value=v;run(true)};row.querySelector('button').onclick=()=>{cfg.searchHist=cfg.searchHist.filter(x=>x!==v);save();showHistory()};box.append(row)});const clear=document.createElement('button');clear.textContent='履歴を全消去';clear.onclick=()=>{cfg.searchHist=[];save();showHistory()};box.append(clear);sc.replaceChildren(box)};
- const run=async(enter=false)=>{clearTimeout(tm);const v=input.value.trim();if(!v){sq++;res=null;showHistory();return}if(enter)remember(v);const {terms,excl}=parse(v);if(!opts.inFolder&&!opts.inName){sq++;q('.sc').textContent='対象を選んでください';return}if(!terms.length&&!excl.length){sq++;q('.sc').replaceChildren();return}
-  const my=++sq,ld=document.createElement('p');ld.className='msg';ld.innerHTML='<span class="spin"></span>検索中…';q('.sc').replaceChildren(ld);
+ const showHistory=()=>{const sc=q('.sc'),box=document.createElement('div');if(!cfg.searchHist.length){sc.replaceChildren();return}const hd=document.createElement('div');hd.className='dh';hd.textContent=t('searchHistory');box.append(hd);cfg.searchHist.forEach(v=>{const row=document.createElement('div');row.className='row';row.innerHTML=`<div>${esc(v)}</div><button aria-label="${t('delete')}">✕</button>`;row.firstChild.onclick=()=>{input.value=v;run(true)};row.querySelector('button').onclick=()=>{cfg.searchHist=cfg.searchHist.filter(x=>x!==v);save();showHistory()};box.append(row)});const clear=document.createElement('button');clear.textContent=t('clearHistory');clear.onclick=()=>{cfg.searchHist=[];save();showHistory()};box.append(clear);sc.replaceChildren(box)};
+ const run=async(enter=false)=>{clearTimeout(tm);const v=input.value.trim();if(!v){sq++;res=null;showHistory();return}if(enter)remember(v);const {terms,excl}=parse(v);if(!opts.inFolder&&!opts.inName){sq++;q('.sc').textContent=t('chooseTarget');return}if(!terms.length&&!excl.length){sq++;q('.sc').replaceChildren();return}
+  const my=++sq,ld=document.createElement('p');ld.className='msg';ld.innerHTML='<span class="spin"></span>'+t('searching');q('.sc').replaceChildren(ld);
   try{const payload={q:v,terms,excl,inFolder:opts.inFolder,inName:opts.inName,types:opts.types,scope:opts.scope,dir:lastFolderPath};const items=(await P.search(payload)).items;
    const positive=terms;const fh=opts.inFolder?(await dirList()).filter(f=>{const hay=normalized(base(f.p)+' '+rel(f.p));return positive.every(t=>hay.includes(t))&&!excl.some(t=>hay.includes(t))&&(opts.scope!=='dir'||(lastFolderPath&&f.p.startsWith(lastFolderPath+'/')))}):[];
    if(my!==sq)return;res={items,fh};remember(v);draw()
-  }catch(e){if(my===sq)q('.sc').textContent='検索に失敗しました'}};
+  }catch(e){if(my===sq)q('.sc').textContent=t('searchFailed')}};
  input.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>run(false),300)};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run(true)}};
  const draw=()=>{const w=document.createElement('div'),{items,fh}=res;
-  if(fh.length){const hd=document.createElement('div');hd.className='dh';hd.textContent='フォルダ';w.append(hd);
-   fh.forEach(f=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${mk(f.p)}<b>${esc(base(f.p))}</b><small>${esc(rel(f.p))}</small></div><i>${f.n}枚</i>`;
+  if(fh.length){const hd=document.createElement('div');hd.className='dh';hd.textContent=t('foldersHead');w.append(hd);
+   fh.forEach(f=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${mk(f.p)}<b>${esc(base(f.p))}</b><small>${esc(rel(f.p))}</small></div><i>${cnt(f.n)}</i>`;
     d.onclick=()=>{back();openList(base(f.p),dirItems(f.p),f.p)};w.append(d)});
-   const hd2=document.createElement('div');hd2.className='dh';hd2.textContent='ファイル';w.append(hd2)}
+   const hd2=document.createElement('div');hd2.className='dh';hd2.textContent=t('filesHead');w.append(hd2)}
   if(items.length){const so=cfg.searchSort||{k:'time',d:-1};
-   const sortbar=document.createElement('div');sortbar.className='srt';sortbar.innerHTML=`<select class="sk"><option value="time">日時順</option><option value="name">名前順</option><option value="size">サイズ順</option></select><button class="ld"></button>`;
-   const sk=sortbar.querySelector('.sk'),sd=sortbar.querySelector('.ld');sk.value=so.k;sd.textContent=so.k=='name'?(so.d>0?'五十音順':'五十音の逆順'):so.k=='size'?(so.d<0?'大きい順':'小さい順'):(so.d<0?'新しい順':'古い順');
+   const sortbar=document.createElement('div');sortbar.className='srt';sortbar.innerHTML=`<select class="sk"><option value="time">${t('byDate')}</option><option value="name">${t('byName')}</option><option value="size">${t('bySize')}</option></select><button class="ld"></button>`;
+   const sk=sortbar.querySelector('.sk'),sd=sortbar.querySelector('.ld');sk.value=so.k;sd.textContent=so.k=='name'?(so.d>0?t('nameAsc'):t('nameDesc')):so.k=='size'?(so.d<0?t('largest'):t('smallest')):(so.d<0?t('newest'):t('oldest'));
    sk.onchange=()=>{cfg.searchSort={k:sk.value,d:sk.value=='name'?1:-1};save();draw()};sd.onclick=()=>{cfg.searchSort={...so,d:-so.d};save();draw()};w.append(sortbar);
-   const its=[...items];its.sort((a,b)=>so.k=='name'?base(a.p).localeCompare(base(b.p),'ja')||a.p.localeCompare(b.p):so.k=='size'?(a.s||0)-(b.s||0):(a.t||0)-(b.t||0));if(so.d<0)its.reverse();w.append(grid(its,i=>view(its,i,false)))}
-  q('.sc').replaceChildren(w.children.length?w:Object.assign(document.createElement('p'),{className:'msg',textContent:'見つかりません'}))};
+   const its=[...items];its.sort((a,b)=>so.k=='name'?base(a.p).localeCompare(base(b.p),loc())||a.p.localeCompare(b.p):so.k=='size'?(a.s||0)-(b.s||0):(a.t||0)-(b.t||0));if(so.d<0)its.reverse();w.append(grid(its,i=>view(its,i,false)))}
+  q('.sc').replaceChildren(w.children.length?w:Object.assign(document.createElement('p'),{className:'msg',textContent:t('notFound')}))};
  input.focus();showHistory()}
 
 /* フォルダの新規作成（作成先を選んでから名前を入力） */
-function mkFolder(){pick(p=>ask('新しいフォルダ名','',async n=>{if(!n)return;
- try{await P.mkdir({p:p+'/'+n});(cfg.made=cfg.made||[]).push(p+'/'+n);save();toast('作成しました');show('dir')}catch(e){toast('作成できません')}},'作成'),'作成先を選択')}
+function mkFolder(){pick(p=>ask(t('newFolderName'),'',async n=>{if(!n)return;
+ try{await P.mkdir({p:p+'/'+n});(cfg.made=cfg.made||[]).push(p+'/'+n);save();toast(t('created'));show('dir')}catch(e){toast(t('createFailed'))}},t('create')),t('chooseCreateIn'))}
 
 /* 設定 */
 let setTab='sort';
 function settings(){
- const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="名前"><small>${s.p?mk(s.p)+esc(rel(s.p)):'未設定'}</small></div><button data-e="${i}">変更</button>${s.p?`<button data-c="${i}">空</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button><button data-x="${i}">✕</button></div>`;
- const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">仕分け</button><button data-st="other" class="${setTab=='other'?'on':''}">その他</button></div></div>`;
+ const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="${t('name')}"><small>${s.p?mk(s.p)+esc(rel(s.p)):t('notSet')}</small></div><button data-e="${i}">${t('change')}</button>${s.p?`<button data-c="${i}">${t('emptyBtn')}</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button><button data-x="${i}">✕</button></div>`;
+ const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">${t('sortTab')}</button><button data-st="other" class="${setTab=='other'?'on':''}">${t('otherTab')}</button></div></div>`;
  if(setTab=='sort'){
-  B.innerHTML=bar+`<div class="row"><b>仕分け先</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">＋ 枠を追加</button><button data-addm="1">フォルダをまとめて追加</button></div><div class="row"><b>保留の名前</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(h)}">`).join('')}</div><div class="row"><b>スワイプの行き先（整頓中）</b></div><div class="row"><div><b>上スワイプ</b></div><button data-swu="1">${destLabel(cfg.swipeUp??'')}</button></div><div class="row"><div><b>下スワイプ</b></div><button data-swd="1">${destLabel(cfg.swipeDown??'t')}</button></div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>保存先の選択を前回の場所から開く</label>`;
+  B.innerHTML=bar+`<div class="row"><b>${t('destinations')}</b></div>${cfg.slots.map(slot).join('')}<div class="row"><button data-add="1">${t('addSlot')}</button><button data-addm="1">${t('addFoldersBulk')}</button></div><div class="row"><b>${t('holdNames')}</b></div><div class="row">${cfg.hold.map((h,i)=>`<input data-h="${i}" value="${esc(holdName(i))}">`).join('')}</div><div class="row"><b>${t('swipeDestSort')}</b></div><div class="row"><div><b>${t('swipeUp')}</b></div><button data-swu="1">${destLabel(cfg.swipeUp??'')}</button></div><div class="row"><div><b>${t('swipeDown')}</b></div><button data-swd="1">${destLabel(cfg.swipeDown??'t')}</button></div><label class="row"><input type="checkbox" data-k="1" style="width:auto" ${cfg.keep!==false?'checked':''}>${t('keepLastFolder')}</label>`;
  }else{
-  const thm=Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${t.ac}"></span>${t.n}</button>`).join('');
-  B.innerHTML=bar+`<div class="row"><b>テーマカラー</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>似た画像の判定（左：厳しい／右：ゆるい）<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>ゴミ箱</b></div><div class="row"><button data-tr="1">ゴミ箱を空にする</button></div><div class="row"><b>自動更新</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>起動時にオンラインなら自動で更新を確認する</label><div class="row"><button data-chk="1">今すぐ更新を確認</button><button data-chka="1">APKの更新を確認</button><button data-rst="1">内蔵版に戻す</button></div><div class="row"><small>ビルド ${bldOf(document.head.innerHTML)}</small></div>`;
-  P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=`ゴミ箱を空にする（${r.n}件）`})}
+  const thm=Object.entries(THEMES).map(([k,th])=>`<button data-th="${k}" class="${(cfg.theme||'midori')==k?'on':''}"><span class="sw" style="background:${th.ac}"></span>${LANG=='en'?th.ne:th.n}</button>`).join('');
+  B.innerHTML=bar+`<div class="row"><b>${t('themeColor')}</b></div><div class="row"><div class="thm">${thm}</div></div><div class="row"><div>${t('similarThreshold')}<input type="range" data-s="1" min="4" max="32" value="${cfg.sim??18}"></div></div><div class="row"><b>${t('trash')}</b></div><div class="row"><button data-tr="1">${t('emptyTrashBtn')}</button></div><div class="row"><b>${t('autoUpdate')}</b></div><label class="row"><input type="checkbox" data-uo="1" style="width:auto" ${cfg.updOff?'':'checked'}>${t('autoUpdateLabel')}</label><div class="row"><button data-chk="1">${t('checkNow')}</button><button data-chka="1">${t('checkApk')}</button><button data-rst="1">${t('revertBuiltin')}</button></div><div class="row"><small>${t('build',{n:bldOf(document.head.innerHTML)})}</small></div>`;
+  P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
  B.oninput=e=>{const d=e.target.dataset;if(d.n!=null)cfg.slots[d.n].n=e.target.value;if(d.h!=null)cfg.hold[d.h]=e.target.value;if(d.k!=null)cfg.keep=e.target.checked;if(d.s!=null)cfg.sim=+e.target.value;if(d.uo!=null)cfg.updOff=!e.target.checked;save()};
  B.onclick=async e=>{const d=e.target.dataset;
   if(d.st){setTab=d.st;settings();return}
@@ -679,9 +812,9 @@ function settings(){
   if(d.e!=null)editSlot(+d.e,settings);
   if(d.c!=null){cfg.slots[d.c]={n:'',p:''};save();settings()}
   if(d.x!=null){const i=+d.x;
-   if(cfg.slots.length<=1)return toast('最後の1枠は消せません');
+   if(cfg.slots.length<=1)return toast(t('lastSlot'));
    const s=cfg.slots[i];
-   if(!await confirmDlg(`仕分け先「${s.n||'（名前なし）'}」の枠を削除しますか？`,'削除'))return;
+   if(!await confirmDlg(t('deleteSlotQ',{name:s.n||t('noName')}),t('delete')))return;
    cfg.slots.splice(i,1);
    const rm=v=>v&&v[0]=='s'?(+v.slice(1)==i?'':+v.slice(1)>i?'s'+(+v.slice(1)-1):v):v;
    if(cfg.swipeUp!=null)cfg.swipeUp=rm(cfg.swipeUp);
@@ -689,7 +822,7 @@ function settings(){
    save();settings()}
   if(d.add){cfg.slots.push({n:'',p:''});save();settings()}
   if(d.addm)pickMulti(ps=>{const r=addSlotsBulk(ps);settings();
-   toast(r.added?`${r.added}件を登録しました`+(r.skip?`（登録済みの${r.skip}件は除きました）`:''):'選んだフォルダは全部登録済みでした',2500)});
+   toast(r.added?t('registeredN',{n:r.added})+(r.skip?t('registeredSkip',{n:r.skip}):''):t('allRegistered'),2500)});
   if(d.swu)pickDest(cfg.swipeUp??'',v=>{cfg.swipeUp=v;save();settings()});
   if(d.swd)pickDest(cfg.swipeDown??'t',v=>{cfg.swipeDown=v;save();settings()});
   if(d.tr)emptyTrash();
@@ -698,31 +831,31 @@ function settings(){
   if(d.rst){cfg.updOff=true;save();delete localStorage.nm_upd;location.replace('index.html')}
   if(d.u!=null||d.d!=null){const i=+(d.u??d.d),j=d.u!=null?i-1:i+1;if(j>=0&&j<cfg.slots.length){[cfg.slots[i],cfg.slots[j]]=[cfg.slots[j],cfg.slots[i]];save();settings()}}}}
 
-async function emptyTrash(){const r=await P.trash({});if(!r.n)return toast('ゴミ箱は空です');
- if(!await confirmDlg(`ゴミ箱の画像${r.n}件を完全に削除します。元に戻せません。よろしいですか？`,'完全に削除'))return;
- const x=await P.trash({del:true});toast(`${x.n}件を削除しました`);settings()}
+async function emptyTrash(){const r=await P.trash({});if(!r.n)return toast(t('trashEmpty'));
+ if(!await confirmDlg(t('emptyTrashQ',{n:r.n}),t('deletePermanently')))return;
+ const x=await P.trash({del:true});toast(t('deletedN',{n:x.n}));settings()}
 
 /* 自動更新（起動時にオンラインなら新しいapp.htmlを取得。反映は次回起動時） */
 const bldOf=t=>+((t.match(/name="app-build" content="(\d+)"/)||[])[1])||0;
 const UPD=['https://nama1223.github.io/NamaPick/app.html','https://nama1223.com/NamaPick/app.html'];
 let lastChk=0;
 async function checkUpd(manual){if(cfg.updOff&&!manual)return;lastChk=Date.now();
- let t=null;
+ let txt=null;
  for(const u of UPD){
   try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);
    const r=await fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store',signal:c.signal});
-   const x=await r.text();clearTimeout(tm);if(r.ok&&x.includes('</html>')&&bldOf(x)){t=x;break}}catch(e){}}
- if(!t)return manual&&toast('更新を確認できません（オフラインなど）',2500);
+   const x=await r.text();clearTimeout(tm);if(r.ok&&x.includes('</html>')&&bldOf(x)){txt=x;break}}catch(e){}}
+ if(!txt)return manual&&toast(t('updCheckFailed'),2500);
  const now=bldOf(document.head.innerHTML);
- if(bldOf(t)<=now){manual&&toast('最新です（ビルド'+now+'）',2000);return}
+ if(bldOf(txt)<=now){manual&&toast(t('upToDate',{n:now}),2000);return}
  /* 受け取った更新が必要とするネイティブ版が今のAPKより新しいと、ローダーが毎回破棄して案内がループする。
     その場合は Web 更新を入れず、APK更新の案内（checkApk）に任せる */
- const need=+((t.match(/name="apk-ver" content="(\d+)"/)||[])[1])||0;
+ const need=+((txt.match(/name="apk-ver" content="(\d+)"/)||[])[1])||0;
  if(need&&P.apkInfo){let cur=0;try{cur=(await P.apkInfo()).code||0}catch(e){}
   if(need>cur)return}
- localStorage.nm_upd=t;
- if(await confirmDlg(`更新（ビルド${bldOf(t)}）を取得しました。今すぐ再読み込みしますか？`,'再読み込み'))return location.replace('index.html');
- toast('更新を取得しました。次回起動時に反映されます',4000)}
+ localStorage.nm_upd=txt;
+ if(await confirmDlg(t('updFetchedQ',{n:bldOf(txt)}),t('reload')))return location.replace('index.html');
+ toast(t('updFetchedLater'),4000)}
 
 /* APK本体の更新確認（ネイティブ側の apkInfo/installApk は ver2 から搭載済み。ここがその Web 側） */
 let apkChkDone=false,apkDl=false;
@@ -735,30 +868,31 @@ async function checkApk(manual){
   try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);
    const r=await fetch(u+'?t='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(tm);
    if(r.ok){j=await r.json();break}}catch(e){}}
- if(!j||!j.code){manual&&toast('APKの更新を確認できません（オフラインなど）',2500);return}
+ if(!j||!j.code){manual&&toast(t('apkCheckFailed'),2500);return}
  let cur=0;try{cur=(await P.apkInfo()).code||0}catch(e){}
- if(j.code<=cur){manual&&toast('APKは最新です（ver'+(cur||'?')+'）',2000);return}
- if(apkDl){manual&&toast('APKをダウンロード中です',2000);return}
- if(await confirmDlg(`アプリ本体の新しい版（ver${j.name||j.code}）があります。${j.notes?'\n'+j.notes:''}\nダウンロードして更新しますか？`,'更新する')){
+ if(j.code<=cur){manual&&toast(t('apkUpToDate',{n:cur||'?'}),2000);return}
+ if(apkDl){manual&&toast(t('apkDownloading'),2000);return}
+ if(await confirmDlg(t('apkNewQ',{n:j.name||j.code,notes:j.notes?'\n'+j.notes:''}),t('updateBtn'))){
   apkDl=true;
-  const bar=toast('ダウンロード中… 0%',120000);
+  const bar=toast(t('downloading',{n:0}),120000);
   let lis=null;
-  const poll=setInterval(async()=>{try{const r=await P.apkProgress();bar.textContent='ダウンロード中… '+(r.pct??0)+'%'}catch(e){}},500);
-  try{await P.installApk({url:j.url,sha:j.sha256||''});bar.textContent='ダウンロード完了。更新画面を開きます'}
-  catch(e){bar.textContent='更新できません: '+((e&&e.message)||e)}
+  const poll=setInterval(async()=>{try{const r=await P.apkProgress();bar.textContent=t('downloading',{n:r.pct??0})}catch(e){}},500);
+  try{await P.installApk({url:j.url,sha:j.sha256||''});bar.textContent=t('dlDone')}
+  catch(e){bar.textContent=t('cannotUpdate',{e:(e&&e.message)||e})}
   finally{apkDl=false;clearInterval(poll);setTimeout(()=>bar.remove(),4000)}
  }}
 
 function upNote(){const bd=bldOf(document.head.innerHTML),seen=+localStorage.nm_seen||0;
- if(seen&&seen!=bd)toast(`ビルド${bd}に${seen<bd?'更新':'切り替え'}しました`,3500);localStorage.nm_seen=bd}
+ if(seen&&seen!=bd)toast(t(seen<bd?'buildUpdated':'buildSwitched',{n:bd}),3500);localStorage.nm_seen=bd}
 
 /* 起動 */
 async function init(){localStorage.nm_try=0;
- if(!(await P.access()).ok){B.innerHTML='<div class="msg"><p>「すべてのファイルへのアクセス」を許可してください</p><button class="pri" id="ga">許可画面を開く</button></div>';$('#ga').onclick=()=>P.requestAccess();return}
+ if(!(await P.access()).ok){B.innerHTML=`<div class="msg"><p>${t('accessMsg')}</p><button class="pri" id="ga">${t('openPermSettings')}</button></div>`;$('#ga').onclick=()=>P.requestAccess();return}
  ready=true;vols=(await P.vols()).vols;show('recent');upNote();checkUpd();setTimeout(()=>{if(!document.querySelector('.lay'))checkApk()},2500)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;
  if(!ready)init();
  else if(Date.now()-lastChk>600000&&!document.querySelector('.lay'))checkUpd()});
+applyLang();
 init();
 
 /* チュートリアル橋渡し */
