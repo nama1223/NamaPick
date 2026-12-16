@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="39">
+<meta name="app-build" content="40">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -831,7 +831,7 @@ const CHANGELOG=[
 function showChangelog(){
  const ov=document.createElement('div');
  ov.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
- ov.innerHTML='<div style="background:var(--bg,#fff);color:var(--fg,#222);border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:18px"><h3 style="margin:0 0 12px">'+t('changelog')+'</h3>'+CHANGELOG.map(x=>'<div style="padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25)"><small>'+x[0]+'　'+x[1]+'</small><div>'+x[2]+'</div></div>').join('')+'<div style="text-align:right;margin-top:14px"><button data-close="1">OK</button></div></div>';
+ ov.innerHTML='<div style="background:var(--bg,#fff);color:var(--fg,#222);border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3 style="margin:0">'+t('changelog')+'</h3><button data-close="1" style="font-size:18px;padding:4px 12px">✕</button></div>'+CHANGELOG.map(x=>'<div style="padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25)"><small>'+x[0]+'　'+x[1]+'</small><div>'+x[2]+'</div></div>').join('')+'<div style="text-align:right;margin-top:14px"><button data-close="1">OK</button></div></div>';
  ov.onclick=e=>{if(e.target===ov||e.target.dataset.close)ov.remove()};
  document.body.appendChild(ov);
 }
