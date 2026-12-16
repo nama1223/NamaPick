@@ -17,6 +17,9 @@ import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.FrameLayout;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.util.LruCache;
 
 import java.io.File;
@@ -38,33 +41,66 @@ public class PickActivity extends Activity {
         allowMultiple = getIntent().getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
         loadImages();
 
+        // 本体（app.html 既定テーマ「みどり」）に寄せた配色
+        final int BG = 0xFF15181D, SF = 0xFF1E232A, TX = 0xFFE9ECEF, AC = 0xFF6CC4A1;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
         TextView title = new TextView(this);
         title.setText(allowMultiple ? "NamaPick（複数選択できます）" : "NamaPick");
         title.setTextSize(18);
         title.setPadding(24, 36, 24, 20);
-        title.setBackgroundColor(0xFF2E7D5B);
-        title.setTextColor(0xFFFFFFFF);
+        title.setBackgroundColor(SF);
+        title.setTextColor(TX);
         root.addView(title);
 
         GridView grid = new GridView(this);
-        grid.setNumColumns(3);
-        grid.setVerticalSpacing(6);
-        grid.setHorizontalSpacing(6);
-        grid.setPadding(6, 6, 6, 6);
+        grid.setNumColumns(4);
+        grid.setVerticalSpacing(4);
+        grid.setHorizontalSpacing(4);
+        grid.setPadding(4, 4, 4, 4);
+        grid.setBackgroundColor(BG);
         grid.setAdapter(new BaseAdapter() {
             public int getCount() { return files.size(); }
             public Object getItem(int i) { return files.get(i); }
             public long getItemId(int i) { return i; }
             public View getView(int i, View convert, ViewGroup parent) {
-                ImageView iv = convert instanceof ImageView ? (ImageView) convert : new ImageView(PickActivity.this);
-                int size = parent.getWidth() / 3;
-                iv.setLayoutParams(new GridView.LayoutParams(size, size));
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setPadding(selected.contains(i) ? 10 : 0, selected.contains(i) ? 10 : 0,
-                              selected.contains(i) ? 10 : 0, selected.contains(i) ? 10 : 0);
-                iv.setBackgroundColor(selected.contains(i) ? 0xFF2E7D5B : 0x00000000);
+                FrameLayout cell = convert instanceof FrameLayout ? (FrameLayout) convert : null;
+                ImageView iv;
+                TextView badge;
+                if (cell == null) {
+                    cell = new FrameLayout(PickActivity.this);
+                    iv = new ImageView(PickActivity.this);
+                    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    cell.addView(iv, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    badge = new TextView(PickActivity.this);
+                    badge.setGravity(Gravity.CENTER);
+                    badge.setTextSize(15);
+                    FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(56, 56);
+                    blp.gravity = Gravity.TOP | Gravity.END;
+                    blp.setMargins(0, 8, 8, 0);
+                    cell.addView(badge, blp);
+                    cell.setTag(new View[]{iv, badge});
+                } else {
+                    View[] v = (View[]) cell.getTag();
+                    iv = (ImageView) v[0];
+                    badge = (TextView) v[1];
+                }
+                int size = parent.getWidth() / 4;
+                cell.setLayoutParams(new GridView.LayoutParams(size, size));
+                boolean on = selected.contains(i);
+                iv.setPadding(on ? 6 : 0, on ? 6 : 0, on ? 6 : 0, on ? 6 : 0);
+                iv.setBackgroundColor(on ? AC : 0x00000000);
+                // 本体の選択モードと同じ、右上の丸印（未選択は空丸、選択中は✓）
+                badge.setVisibility(allowMultiple ? View.VISIBLE : View.GONE);
+                badge.setText(on ? "✓" : "");
+                badge.setTextColor(0xFF08261C);
+                GradientDrawable gd = new GradientDrawable();
+                gd.setShape(GradientDrawable.OVAL);
+                gd.setColor(on ? AC : 0x66000000);
+                gd.setStroke(4, on ? AC : 0xFFFFFFFF);
+                badge.setBackground(gd);
                 String path = files.get(i).getAbsolutePath();
                 Bitmap b = thumbs.get(path);
                 if (b == null) {
@@ -79,7 +115,7 @@ public class PickActivity extends Activity {
                     if (b != null) thumbs.put(path, b);
                 }
                 iv.setImageBitmap(b);
-                return iv;
+                return cell;
             }
         });
         grid.setOnItemClickListener((parent, view, pos, id) -> {
@@ -90,6 +126,11 @@ public class PickActivity extends Activity {
             if (selected.contains(pos)) selected.remove(pos); else selected.add(pos);
             okBtn.setText("選択を送信（" + selected.size() + "枚）");
             okBtn.setEnabled(!selected.isEmpty());
+            GradientDrawable bgd = new GradientDrawable();
+            bgd.setCornerRadius(28);
+            bgd.setColor(selected.isEmpty() ? SF : AC);
+            okBtn.setBackground(bgd);
+            okBtn.setTextColor(selected.isEmpty() ? 0xFF8D96A1 : 0xFF08261C);
             ((BaseAdapter) grid.getAdapter()).notifyDataSetChanged();
         });
         root.addView(grid, new LinearLayout.LayoutParams(
@@ -101,6 +142,11 @@ public class PickActivity extends Activity {
             okBtn.setEnabled(false);
             okBtn.setTextSize(18);
             okBtn.setPadding(24, 36, 24, 36);
+            GradientDrawable bgd0 = new GradientDrawable();
+            bgd0.setCornerRadius(28);
+            bgd0.setColor(SF);
+            okBtn.setBackground(bgd0);
+            okBtn.setTextColor(0xFF8D96A1);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(16, 12, 16, 72);
