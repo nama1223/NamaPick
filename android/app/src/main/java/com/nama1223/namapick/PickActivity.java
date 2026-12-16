@@ -43,7 +43,9 @@ public class PickActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(allowMultiple ? "NamaPick（複数選択できます）" : "NamaPick");
         title.setTextSize(18);
-        title.setPadding(24, 24, 24, 12);
+        title.setPadding(24, 36, 24, 20);
+        title.setBackgroundColor(0xFF2E7D5B);
+        title.setTextColor(0xFFFFFFFF);
         root.addView(title);
 
         GridView grid = new GridView(this);
@@ -67,7 +69,12 @@ public class PickActivity extends Activity {
                 Bitmap b = thumbs.get(path);
                 if (b == null) {
                     BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = 16;
+                    o.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(path, o);
+                    int sample = 1;
+                    while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 360) sample *= 2;
+                    o.inJustDecodeBounds = false;
+                    o.inSampleSize = sample;
                     b = BitmapFactory.decodeFile(path, o);
                     if (b != null) thumbs.put(path, b);
                 }
