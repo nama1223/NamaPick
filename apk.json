@@ -1,7 +1,7 @@
 {
- "code": 10,
- "name": "10.0",
- "notes": "画像選択でNamaPick自身の選択画面が開くようになりました（複数選択対応）",
- "sha256": "b5db606d61386a6853096652007feb1463e6dfdc8ac5544315abb4120bd4adbd",
- "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v10/NamaPick.apk"
+ "code": 11,
+ "name": "11.0",
+ "notes": "画像選択画面の送信ボタンの位置と動作の重さを改善しました",
+ "sha256": "d7243b8e4fe3fab4ecb492c78c9d710c24bcb009c8115f9ab6a1005cb84606b3",
+ "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v11/NamaPick.apk"
 }
