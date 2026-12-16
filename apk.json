@@ -1,7 +1,7 @@
 {
- "code": 8,
- "name": "8.0",
- "notes": "更新の進捗表示を改善",
- "sha256": "0463a9d9052c0c05770b3b7ef585c9458724bd2423679eeb2e9e7d8b5c396f39",
- "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v8/NamaPick.apk"
+ "code": 9,
+ "name": "9.0",
+ "notes": "ファイル選択画面の候補にNamaPickが出るようになりました",
+ "sha256": "9df769dc16c8850eacfd8b30d2378a09803c83cd509963624a31391f34c45292",
+ "url": "https://github.com/nama1223/NamaPick/releases/download/apk-v9/NamaPick.apk"
 }
