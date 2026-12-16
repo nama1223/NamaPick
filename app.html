@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="47">
+<meta name="app-build" content="49">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -88,8 +88,11 @@ button{touch-action:manipulation}
 .sel .cell::before{content:'👁';position:absolute;left:4px;bottom:4px;width:28px;height:28px;line-height:28px;text-align:center;font-size:15px;background:#000a;border-radius:50%}
 .sel .cell.on{outline:3px solid var(--ac);outline-offset:-3px}
 #body[data-mode=m] .cell::before,#body[data-mode=m] .cell::after,#body[data-mode=y] .cell::before,#body[data-mode=y] .cell::after{display:none}
+#body[data-mode=m] .cell.on,#body[data-mode=y] .cell.on{outline:none}
 .sel .hb{top:30px}
 #sbar button{padding:8px 9px;font-size:13px}
+#sbar{position:relative;z-index:20}
+body.selmode .lay:not(.shd):not(.fs){top:calc(env(safe-area-inset-top) + var(--sbarh,61px));padding-top:0}
 .toast.bt{top:auto;bottom:calc(72px + env(safe-area-inset-bottom))}
 .ar{position:absolute;top:50%;transform:translateY(-50%);font-size:44px;font-style:normal;color:#fff5;pointer-events:none}
 .ar.l{left:6px}.ar.r{right:6px}
@@ -135,7 +138,7 @@ const save=()=>localStorage.cfg=JSON.stringify(cfg);
 let LANG=cfg.lang=='en'?'en':'ja';
 const I18N={
 ja:{tabRecent:'最新',tabFolders:'フォルダ',tabSort:'整頓',tabSettings:'設定',sortBtn:'整頓',
- selectedCount:'{n}件選択',selectDay:'この日を全選択',similar:'似た画像',year:'年',month:'月',day:'日',
+ selectedCount:'{n}件選択',selectDay:'この日を全選択',selectFolder:'フォルダ内全選択',selectAll:'全選択',folderSelected:'フォルダ内の{n}件を選択しました',folderDeselected:'フォルダ内の選択を解除しました',allSelected:'{n}件を選択しました',allDeselected:'選択を解除しました',similar:'似た画像',year:'年',month:'月',day:'日',
  exitQ:'アプリを終了しますか？',exit:'終了する',loading:'読み込み中…',unpin:'固定を外す',pin:'上に固定',
  chooseSortFolder:'整頓するフォルダを選んでください',latestImages:'最新の画像',allStorageNewest:'全ストレージ・新しい順',
  hold:'保留',allFolders:'全フォルダ',tree:'ツリー',hideZero:'0枚を隠す',
@@ -189,7 +192,7 @@ ja:{tabRecent:'最新',tabFolders:'フォルダ',tabSort:'整頓',tabSettings:'�
  cannotUpdate:'更新できません: {e}',buildUpdated:'ビルド{n}に更新しました',buildSwitched:'ビルド{n}に切り替えしました',
  accessMsg:'「すべてのファイルへのアクセス」を許可してください',openPermSettings:'許可画面を開く'},
 en:{tabRecent:'Recent',tabFolders:'Folders',tabSort:'Sort',tabSettings:'Settings',sortBtn:'Sort',
- selectedCount:'{n} selected',selectDay:'Select this day',similar:'Similar',year:'Year',month:'Month',day:'Day',
+ selectedCount:'{n} selected',selectDay:'Select this day',selectFolder:'Select folder',selectAll:'Select all',folderSelected:'Selected {n} in this folder',folderDeselected:'Deselected this folder',allSelected:'Selected {n}',allDeselected:'Deselected all',similar:'Similar',year:'Year',month:'Month',day:'Day',
  exitQ:'Exit the app?',exit:'Exit',loading:'Loading…',unpin:'Unpin',pin:'Pin to top',
  chooseSortFolder:'Choose a folder to sort',latestImages:'Latest images',allStorageNewest:'All storage, newest first',
  hold:'Hold',allFolders:'All folders',tree:'Tree',hideZero:'Hide empty',
@@ -277,7 +280,7 @@ const toast=(m,ms=1800,bt)=>{const d=document.createElement('div');d.className='
 const L=[];
 const back=()=>{const f=L.pop();f&&f()};
 function layer(el,onClose){el.className+=' lay';document.body.append(el);L.push(()=>{el.remove();onClose&&onClose()})}
-window.onBack=()=>{if(L.length)back();else if(SEL.on)setSel(false);else confirmDlg(t('exitQ'),t('exit')).then(v=>{if(v)P.exit()})};
+window.onBack=()=>{const top=document.querySelectorAll('.lay');const last=top[top.length-1];if(SEL.on&&!(PICK&&PICK.pick)&&(!last||last.dataset.folder)){setSel(false);return}if(L.length)back();else if(SEL.on)setSel(false);else confirmDlg(t('exitQ'),t('exit')).then(v=>{if(v)P.exit()})};
 
 /* タブ */
 const T={recent:['tabRecent',recent],dir:['tabFolders',()=>folders(0)],sort:['tabSort',()=>folders(1)],set:['tabSettings',settings]};
@@ -292,7 +295,8 @@ function setLang(l){if(l==LANG)return;LANG=l;cfg.lang=l;save();applyLang();
  if(ready&&curTab){const st=B.scrollTop;show(curTab);B.scrollTop=st}}
 $('#langsw').onclick=e=>{const l=e.target.dataset.lang;l&&setLang(l)};
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;t&&ready&&show(t)};
-function syncSbar(inFolder){const f=inFolder||curTab=='dir';$('#sa').hidden=!!f;$('#ss').hidden=!!f}
+function fitSbar(){if(SEL.on)document.documentElement.style.setProperty('--sbarh',$('#sbar').offsetHeight+'px')}
+function syncSbar(inFolder){const f=inFolder||curTab=='dir';$('#sa').hidden=!!f;$('#ss').hidden=!!f;fitSbar()}
 function show(tb){if(SEL.on)setSel(false);curTab=tb;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tb));
  $('#ttl').textContent=t(T[tb][0]);$('#langsw').hidden=tb!='set';$('#hb').hidden=tb!='recent';$('#hn').hidden=tb!='dir';$('#zb').hidden=tb!='recent';syncSbar();B.onclick=B.oninput=B.onpointerdown=B.onpointermove=B.onpointerup=B.onpointercancel=null;B.scrollTop=0;T[tb][1]()}
 
@@ -440,7 +444,7 @@ function openList(ttl,load,path){
  if(path)lastFolderPath=path;
  const el=document.createElement('div');let items=[];
  el.innerHTML=`<div class="hd"><button class="bk">‹</button><span>${esc(ttl)}</span><button class="pri sr">${t('sortBtn')}</button></div><div class="sc"></div>`;
- el.classList.toggle('sel',!!SEL.on);el.querySelector('.hd').insertAdjacentHTML('afterend',`<div class="srt"><select class="lk"><option value="time">${t('byDate')}</option><option value="name">${t('byName')}</option></select><button class="ld"></button><button class="fa">フォルダ内全選択</button></div>`);
+ el.dataset.folder='1';el.classList.toggle('sel',!!SEL.on);el.querySelector('.hd').insertAdjacentHTML('afterend',`<div class="srt"><select class="lk"><option value="time">${t('byDate')}</option><option value="name">${t('byName')}</option></select><button class="ld"></button><button class="fa">${t(path?'selectFolder':'selectAll')}</button></div>`);
  const lk=el.querySelector('.lk'),ld=el.querySelector('.ld'),ls=()=>cfg.listSort||{k:'time',d:-1};
  const paint=()=>{lk.value=ls().k;ld.textContent=ls().k=='name'?(ls().d>0?t('nameAsc'):t('nameDesc')):(ls().d<0?t('newest'):t('oldest'))};
  lk.onchange=()=>{cfg.listSort={k:lk.value,d:lk.value=='name'?1:-1};save();paint();draw()};
@@ -450,7 +454,7 @@ function openList(ttl,load,path){
   if(so.d<0)items.reverse();
   el.querySelector('.sc').replaceChildren(grid(items,i=>view(items,i,false,draw)))};
  paint();
- el.querySelector('.fa').onclick=()=>{if(!SEL.on){setSel(true);el.classList.add('sel')}const all=items.every(x=>SEL.set.has(x.p));items.forEach(x=>all?SEL.set.delete(x.p):SEL.set.add(x.p));refreshSel();toast(all?'全解除しました':items.length+'件選択しました',1500)};
+ el.querySelector('.fa').onclick=()=>{if(!items.length)return;if(!SEL.on)setSel(true);const all=items.every(x=>SEL.set.has(x.p));items.forEach(x=>all?SEL.set.delete(x.p):SEL.set.add(x.p));refreshSel();toast(all?t(path?'folderDeselected':'allDeselected'):t(path?'folderSelected':'allSelected',{n:items.length}),1500)};
  layer(el,()=>syncSbar());syncSbar(true);el.querySelector('.bk').onclick=back;el.querySelector('.sr').onclick=()=>view(items,0,true,draw);draw()}
 
 /* ビューア兼 整頓画面（sorting=true で仕分けボタン表示） */
@@ -700,8 +704,8 @@ const tdir=p=>(vol(p)?.path||'/storage/emulated/0')+'/SorterTrash';
 let selDelUntil=0,selDelTimer=0;const selDov=document.createElement('div');
 selDov.className='darm fix';selDov.hidden=true;document.querySelector('#app').append(selDov);
 function disarmSelDel(){selDelUntil=0;clearInterval(selDelTimer);selDelTimer=0;selDov.hidden=true;$('#sdl').classList.remove('arm')}
-function refreshSel(){disarmSelDel();document.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=t('selectedCount',{n:SEL.set.size})}
-function setSel(on){if(PICK&&PICK.pick&&!on){SEL.on=1;$('#mh').hidden=true;$('#sbar').hidden=false;B.classList.add('sel');$('#zb').hidden=curTab!='recent';refreshSel();return}SEL.on=on?1:0;if(on||!(PICK&&PICK.pick))SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;B.classList.toggle('sel',!!on);$('#zb').hidden=(!!on&&!(PICK&&PICK.pick))||curTab!='recent';refreshSel()}
+function refreshSel(){fitSbar();disarmSelDel();document.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',SEL.set.has(c.dataset.p)));$('#sn').textContent=t('selectedCount',{n:SEL.set.size})}
+function setSel(on){if(PICK&&PICK.pick&&!on){SEL.on=1;$('#mh').hidden=true;$('#sbar').hidden=false;document.body.classList.add('selmode');B.classList.add('sel');$('#zb').hidden=curTab!='recent';refreshSel();return}SEL.on=on?1:0;if(on||!(PICK&&PICK.pick))SEL.set=new Set();SEL.last=null;SEL.sim=null;$('#mh').hidden=!!on;$('#sbar').hidden=!on;document.body.classList.toggle('selmode',!!on);B.classList.toggle('sel',!!on);document.querySelectorAll('.lay').forEach(x=>x.classList.toggle('sel',!!on));$('#zb').hidden=(!!on&&!(PICK&&PICK.pick))||curTab!='recent';refreshSel()}
 function toggle(p,force){if(force===true||!SEL.set.has(p))SEL.set.add(p);else SEL.set.delete(p);SEL.last=p;refreshSel()}
 function selDay(){const it=RS.items.find(x=>x.p==SEL.last);if(!it)return toast(t('selectFirst'));
  const day=dkey(it.t,'d'),ps=RS.items.filter(x=>dkey(x.t,'d')==day).map(x=>x.p),all=ps.every(p=>SEL.set.has(p));
@@ -800,7 +804,7 @@ function mkFolder(){pick(p=>ask(t('newFolderName'),'',async n=>{if(!n)return;
  try{await P.mkdir({p:p+'/'+n});(cfg.made=cfg.made||[]).push(p+'/'+n);save();toast(t('created'));show('dir')}catch(e){toast(t('createFailed'))}},t('create')),t('chooseCreateIn'))}
 
 /* 設定 */
-let setTab='sort';
+let setTab=cfg.setTab||'sort';
 function settings(){
  const slot=(s,i)=>`<div class="row"><span>${i+1}</span><div><input data-n="${i}" value="${esc(s.n)}" placeholder="${t('name')}"><small>${s.p?mk(s.p)+esc(rel(s.p)):t('notSet')}</small></div><button data-e="${i}">${t('change')}</button>${s.p?`<button data-c="${i}">${t('emptyBtn')}</button>`:''}<button data-u="${i}">▲</button><button data-d="${i}">▼</button><button data-x="${i}">✕</button></div>`;
  const bar=`<div class="vwrap"><div class="vsw"><button data-st="sort" class="${setTab=='sort'?'on':''}">${t('sortTab')}</button><button data-st="other" class="${setTab=='other'?'on':''}">${t('otherTab')}</button></div></div>`;
@@ -812,6 +816,8 @@ function settings(){
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
+['2026-12-17','ビルド49','フォルダ内で戻るボタンで複数選択を解除できるようにし、設定タブの最後に開いた方を記憶するようにしました'],
+['2026-12-17','ビルド48','フォルダ内でも選択件数と送信・全解除のバーが見えるようにし、年/月表示の選択枠と英語表示を整えました'],
 ['2026-12-17','ビルド47','選択モード周りを整理しました（全解除・年/月表示では選択表示オフ・フォルダ内選択表示と全選択）'],
 ['2026-12-16','ビルド46','画像選択モードでフォルダ内もタップ選択できるようにし、複数選択モードを維持するようにしました'],
 ['2026-12-16','APK ver15／ビルド45','画像選択画面をNamaPick本体そのものにしました（最新・フォルダ・年月日切替・長押し選択）'],
@@ -850,7 +856,7 @@ function showChangelog(){
  B.oninput=e=>{const d=e.target.dataset;if(d.n!=null)cfg.slots[d.n].n=e.target.value;if(d.h!=null)cfg.hold[d.h]=e.target.value;if(d.k!=null)cfg.keep=e.target.checked;if(d.s!=null)cfg.sim=+e.target.value;if(d.uo!=null)cfg.updOff=!e.target.checked;save()};
  B.onclick=async e=>{const d=e.target.dataset;
   if(d.cl){e.preventDefault();showChangelog();return}
-  if(d.st){setTab=d.st;settings();return}
+  if(d.st){setTab=d.st;cfg.setTab=d.st;save();settings();return}
   if(d.th){cfg.theme=d.th;save();applyTheme();settings();return}
   if(d.e!=null)editSlot(+d.e,settings);
   if(d.c!=null){cfg.slots[d.c]={n:'',p:''};save();settings()}
