@@ -1,7 +1,7 @@
 {
- "code": 14,
- "name": "14.0",
- "notes": "画像選択画面にプレビュー・日付表示・フォルダ選択を追加しました",
- "sha256": "66df889f1f28934d81c5675fbe49a64f2792dbb6a2b36af7acf18fbf392c80cb",
- "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=14"
+ "code": 15,
+ "name": "15.0",
+ "notes": "画像選択画面をNamaPick本体そのものにしました",
+ "sha256": "d04dbb11e537e780d28eb1236b63530616c176e007e2a3150240b6aafbc7d5f7",
+ "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=15"
 }
