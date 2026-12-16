@@ -1,7 +1,7 @@
 {
- "code": 12,
- "name": "12.0",
- "notes": "画像選択画面のサムネイル解像度を上げました",
- "sha256": "adc6d1fd69f473184b5ead92b2da251a86b44b1d6367bd27869f7df4cab3eba3",
- "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=12"
+ "code": 13,
+ "name": "13.0",
+ "notes": "画像選択画面の見た目を本体に寄せました",
+ "sha256": "1de1cdefaca38e4f223698e9def619badacab117fda334941493ea6e8d84664e",
+ "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=13"
 }
