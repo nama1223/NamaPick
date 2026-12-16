@@ -24,6 +24,7 @@ import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.multi.qrcode.QRCodeMultiReader;
 import java.util.EnumMap;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import androidx.core.content.FileProvider;
@@ -150,6 +151,50 @@ public class SorterPlugin extends Plugin {
     JSObject r = new JSObject();
     r.put(k, a);
     c.resolve(r);
+  }
+
+
+  /** 画像選択モードで起動されたか */
+  @PluginMethod
+  public void pickInfo(PluginCall c) {
+    Activity a = getActivity();
+    Intent i = a != null ? a.getIntent() : null;
+    JSObject r = new JSObject();
+    boolean pick = i != null && (Intent.ACTION_GET_CONTENT.equals(i.getAction()) || Intent.ACTION_PICK.equals(i.getAction()));
+    r.put("pick", pick);
+    r.put("multiple", pick && i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false));
+    c.resolve(r);
+  }
+
+  /** 選択結果を呼び出し元へ返して終了 */
+  @PluginMethod
+  public void pickDone(PluginCall c) {
+    Activity a = getActivity();
+    if (a == null) { c.resolve(); return; }
+    JSArray paths = c.getArray("paths");
+    ArrayList<Uri> uris = new ArrayList<>();
+    try {
+      for (int k = 0; k < paths.length(); k++) {
+        File f = new File(paths.getString(k));
+        Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".fileprovider", f);
+        uris.add(uri);
+        if (a.getCallingPackage() != null)
+          a.grantUriPermission(a.getCallingPackage(), uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      }
+    } catch (Exception ignored) {}
+    Intent result = new Intent();
+    if (uris.size() == 1) {
+      result.setData(uris.get(0));
+    } else if (!uris.isEmpty()) {
+      ClipData clip = new ClipData("NamaPick", new String[]{"image/*"}, new ClipData.Item(uris.get(0)));
+      for (int k = 1; k < uris.size(); k++) clip.addItem(new ClipData.Item(uris.get(k)));
+      result.setClipData(clip);
+      result.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+    }
+    result.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    a.setResult(uris.isEmpty() ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    c.resolve();
+    a.finish();
   }
 
   /** 全ファイルアクセスが許可済みか */
