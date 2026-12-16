@@ -3,6 +3,11 @@
 端末内の画像をフォルダ単位で見て、選んで、他のアプリへ渡すための Android ギャラリーアプリ。
 Capacitor 製の APK（アプリ本体）と、単一ファイルの Web アプリ `app.html` で構成される。
 
+## リンク
+- アプリ本体（APK）: https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk
+- 紹介ページ: https://nama1223.com/Store/NamaPick/NamaPickStore.html
+- Nama Studio トップ: https://nama1223.com/
+
 ## インストール
 
 1. このリポジトリの `NamaPick.apk` を Android 端末にダウンロードする
