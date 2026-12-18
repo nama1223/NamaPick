@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="49">
+<meta name="app-build" content="50">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -145,7 +145,7 @@ ja:{tabRecent:'最新',tabFolders:'フォルダ',tabSort:'整頓',tabSettings:'�
  nameAsc:'五十音順',nameDesc:'五十音の逆順',newest:'新しい順',oldest:'古い順',most:'多い順',fewest:'少ない順',
  byName:'名前順',byModified:'更新日時順',byCount:'枚数順',byDate:'日時順',bySize:'サイズ順',
  foldersCount:'{n}個のフォルダ',trash:'ゴミ箱',moveToTrash:'ゴミ箱へ移動',markHold:'🔖{name}を付ける',
- moveToSlot:'「{name}」へ移動',slotDefault:'仕分け先',undo:'↶ 戻す',share:'⤴ 共有',del:'🗑 削除',
+ moveToSlot:'「{name}」へ移動',slotDefault:'仕分け先',undo:'↶ 戻す',share:'⤴ 共有',del:'🗑 削除',copyImg:'画像をコピー',copyFailed:'コピーできませんでした',
  info:'ℹ 情報',editBtn:'✎ 編集',print:'🖨 印刷',noImages:'画像はありません',
  secBack30:'«30秒',secBack10:'«10秒',secFwd10:'10秒»',secFwd30:'30秒»',sec:'{n}秒',
  releaseDown:'⬇ 離すと',releaseUp:'⬆ 離すと',delAgain:'もう一度 🗑 を押すとゴミ箱へ移動します',
@@ -199,7 +199,7 @@ en:{tabRecent:'Recent',tabFolders:'Folders',tabSort:'Sort',tabSettings:'Settings
  nameAsc:'A–Z',nameDesc:'Z–A',newest:'Newest first',oldest:'Oldest first',most:'Most first',fewest:'Fewest first',
  byName:'Name',byModified:'Modified',byCount:'Count',byDate:'Date',bySize:'Size',
  foldersCount:'{n} folders',trash:'Trash',moveToTrash:'Move to trash',markHold:'🔖Mark as {name}',
- moveToSlot:'Move to “{name}”',slotDefault:'Destination',undo:'↶ Undo',share:'⤴ Share',del:'🗑 Delete',
+ moveToSlot:'Move to “{name}”',slotDefault:'Destination',undo:'↶ Undo',share:'⤴ Share',del:'🗑 Delete',copyImg:'Copy image',copyFailed:'Could not copy',
  info:'ℹ Info',editBtn:'✎ Edit',print:'🖨 Print',noImages:'No images',
  secBack30:'«30s',secBack10:'«10s',secFwd10:'10s»',secFwd30:'30s»',sec:'{n}s',
  releaseDown:'⬇ Release to ',releaseUp:'⬆ Release to ',delAgain:'Tap 🗑 again to move to trash',
@@ -463,7 +463,7 @@ function view(list,idx,sorting,onClose){
  const swDest=dr=>dr>0?(cfg.swipeDown??'t'):(cfg.swipeUp??'');
  const swLabel=v=>v=='t'?t('moveToTrash'):v[0]=='h'?t('markHold',{name:holdName(+v[1]-1)}):t('moveToSlot',{name:cfg.slots[+v.slice(1)]?.n||t('slotDefault')});
  const el=document.createElement('div');
- el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?`<button class="un">${t('undo')}</button>`:`<button class="ic" data-a="share">${t('share')}</button><button class="ic" data-a="del">${t('del')}</button>`}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':`<div class="bb"><button class="ic" data-a="info">${t('info')}</button><button class="ic" data-a="edit">${t('editBtn')}</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">${t('print')}</button></div>`}`;
+ el.innerHTML=`<div class="hd"><button class="bk">‹</button><span class="ti"></span>${sorting?`<button class="un">${t('undo')}</button>`:`<button class="ic" data-a="copy" title="${t('copyImg')}" aria-label="${t('copyImg')}">⧉</button><button class="ic" data-a="share">${t('share')}</button><button class="ic" data-a="del">${t('del')}</button>`}</div><div class="car"><div class="trk"></div>${sorting?'<div class="thint" hidden></div>':''}</div>${sorting?'<div class="dst"></div>':`<div class="bb"><button class="ic" data-a="info">${t('info')}</button><button class="ic" data-a="edit">${t('editBtn')}</button><button class="ic" data-a="qr">▦ QR</button><button class="ic" data-a="print">${t('print')}</button></div>`}`;
  let vCleanup=null,curVid=null,curVsk=null,seekDrag=null;
  const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
  let oLock=false;const fsReset=()=>{if(!document.fullscreenElement){oLock=false;if(P.setOrient)P.setOrient({mode:''}).catch(()=>{})}};
@@ -555,6 +555,19 @@ function view(list,idx,sorting,onClose){
    P.move({src:it.p,dir:it.p.slice(0,it.p.lastIndexOf('/')),name:nn}).then(r=>{
     if(cfg.marks[it.p]){cfg.marks[r.p]=cfg.marks[it.p];delete cfg.marks[it.p];save()}it.p=r.p;render()},er)})};
   const act={
+   copy:async()=>{const it=cu();if(!it)return;if(it.v)return toast(t('notForVideo'));
+    try{
+     const blob=await(await fetch(U(it.p))).blob();
+     let png=blob;
+     if(blob.type!='image/png'){
+      const bmp=await createImageBitmap(blob);
+      const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;
+      cv.getContext('2d').drawImage(bmp,0,0);
+      png=await new Promise(r=>cv.toBlob(r,'image/png'));
+     }
+     await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+     toast(t('copied'));
+    }catch(e){toast(t('copyFailed'))}},
    share:()=>cu()&&P.share({p:cu().p}).catch(er),
    print:()=>{const it=cu();if(it&&it.v)return toast(t('notForVideo'));it&&P.print({p:it.p}).catch(er)},
    del:async()=>{const it=cu();if(!it||delBusy)return;
@@ -816,6 +829,7 @@ function settings(){
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
+['2026-12-18','ビルド50','プレビュー画面に画像コピーボタン（⧉）を追加しました'],
 ['2026-12-17','ビルド49','フォルダ内で戻るボタンで複数選択を解除できるようにし、設定タブの最後に開いた方を記憶するようにしました'],
 ['2026-12-17','ビルド48','フォルダ内でも選択件数と送信・全解除のバーが見えるようにし、年/月表示の選択枠と英語表示を整えました'],
 ['2026-12-17','ビルド47','選択モード周りを整理しました（全解除・年/月表示では選択表示オフ・フォルダ内選択表示と全選択）'],
