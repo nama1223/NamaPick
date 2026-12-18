@@ -1,7 +1,7 @@
 {
- "code": 15,
- "name": "15.0",
- "notes": "画像選択画面をNamaPick本体そのものにしました",
- "sha256": "d04dbb11e537e780d28eb1236b63530616c176e007e2a3150240b6aafbc7d5f7",
- "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=15"
+ "code": 16,
+ "name": "16.0",
+ "notes": "画像コピーを他アプリへ貼り付けられるようにしました",
+ "sha256": "0de14f21f8b22fd2df78338cf963068b198aeb58fae5f597bd38611f580b9228",
+ "url": "https://raw.githubusercontent.com/nama1223/NamaPick/main/NamaPick.apk?v=16"
 }
