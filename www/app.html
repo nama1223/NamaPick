@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>NamaPick</title>
 <meta name="apk-ver" content="3">
-<meta name="app-build" content="50">
+<meta name="app-build" content="51">
 <style>
 :root{--bg:#15181d;--sf:#1e232a;--ln:#2d343d;--tx:#e9ecef;--dim:#8d96a1;--ac:#6cc4a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -556,6 +556,7 @@ function view(list,idx,sorting,onClose){
     if(cfg.marks[it.p]){cfg.marks[r.p]=cfg.marks[it.p];delete cfg.marks[it.p];save()}it.p=r.p;render()},er)})};
   const act={
    copy:async()=>{const it=cu();if(!it)return;if(it.v)return toast(t('notForVideo'));
+    if(P.copyImage){try{await P.copyImage({p:it.p});toast(t('copied'));return}catch(e){}}
     try{
      const blob=await(await fetch(U(it.p))).blob();
      let png=blob;
@@ -829,6 +830,7 @@ function settings(){
   P.trash({}).then(r=>{const b=B.querySelector('[data-tr]');if(b)b.textContent=t('emptyTrashN',{n:r.n})})}
 
 const CHANGELOG=[
+['2026-12-19','ビルド51','画像コピーをシステムクリップボード経由にし、他アプリへ貼り付けられるようにしました'],
 ['2026-12-18','ビルド50','プレビュー画面に画像コピーボタン（⧉）を追加しました'],
 ['2026-12-17','ビルド49','フォルダ内で戻るボタンで複数選択を解除できるようにし、設定タブの最後に開いた方を記憶するようにしました'],
 ['2026-12-17','ビルド48','フォルダ内でも選択件数と送信・全解除のバーが見えるようにし、年/月表示の選択枠と英語表示を整えました'],

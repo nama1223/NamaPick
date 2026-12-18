@@ -25,6 +25,7 @@ import com.google.zxing.multi.qrcode.QRCodeMultiReader;
 import java.util.EnumMap;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import androidx.core.content.FileProvider;
@@ -317,6 +318,26 @@ public class SorterPlugin extends Plugin {
     int w = b.getWidth(), h = b.getHeight(), m = Math.min(w, h);
     Bitmap crop = Bitmap.createBitmap(b, (w - m) / 2, (h - m) / 2, m, m);
     return Bitmap.createScaledBitmap(crop, sz, sz, true);
+  }
+
+  /** 画像をシステムクリップボードへコピー（他アプリで貼り付け可能に） */
+  @PluginMethod
+  public void copyImage(PluginCall c) {
+    try {
+      String path = c.getString("p");
+      Uri u = uriOf(path);
+      if (u == null) {
+        File f = new File(path);
+        if (!f.exists()) { c.reject("ファイルがありません"); return; }
+        u = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+      }
+      ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+      ClipData clip = ClipData.newUri(getContext().getContentResolver(), "image", u);
+      cm.setPrimaryClip(clip);
+      c.resolve();
+    } catch (Exception e) {
+      c.reject(String.valueOf(e));
+    }
   }
 
   /** 共有（edit=true なら編集アプリで開く） */
